@@ -72,7 +72,8 @@ addEventListener('resize', resize);
 
 // ---------- scene ----------
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x8fc4e8);
+const cityBackground = new THREE.Color(0x8fc4e8), shopBackground = new THREE.Color(0x8d806e);
+scene.background = cityBackground;
 const grad = new THREE.DataTexture(new Uint8Array([95,95,95,255, 175,175,175,255, 255,255,255,255]), 3, 1);
 grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
 const toon = (o) => new THREE.MeshToonMaterial({ gradientMap: grad, ...o });
@@ -82,8 +83,11 @@ function canvasTex(w, h, draw){
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-scene.add(new THREE.HemisphereLight(0xdfefff, 0x4a5a3a, 1.5));
+const hemi = new THREE.HemisphereLight(0xdfefff, 0x4a5a3a, 1.5);
+hemi.layers.enable(1);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2d8, 2.2);
+sun.layers.enable(1);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024,1024);
 Object.assign(sun.shadow.camera, {left:-28,right:28,top:28,bottom:-28,near:1,far:120});
@@ -421,11 +425,44 @@ function staticVehicle(t, v){
 
 // ---------- vehicles (entities), crash damage, the player on foot, enter / exit ----------
 const vehicles = [];          // every vehicle in the world: parked statics, AI traffic (kinematic), live physics cars
-let player = null, active = null, curIdx = 60, onFoot = false;
+let player = null, active = null, curIdx = 60, onFoot = false, inShop = false, shopPanelOpen = false;
 const nameEl = document.getElementById('carName'), actBtn = document.getElementById('act'), dmgEl = document.getElementById('dmg');
 const IDLE = { steer:0, gas:false, brake:false, park:true };
 const START = { x: XS[1] + LANE, z: -6, hd: 0 };
 const Y_AXIS = new CANNON.Vec3(0,1,0);
+const WARDROBE_KEY = 'joyridecity.wardrobe.v1';
+const CLOTHING = [
+  { id:'starter-jeans', category:'jeans', name:'Everyday Blue Jeans', price:0, color:0x2b3a67, starter:true },
+  { id:'starter-top', category:'tops', name:'Starter Tee', price:0, color:0xd8573c, starter:true },
+  { id:'starter-shoes', category:'shoes', name:'Everyday Trainers', price:0, color:0x252832, starter:true },
+  { id:'denim-blue', category:'jeans', name:'Indigo Jeans', price:45, color:0x315db6 },
+  { id:'denim-black', category:'jeans', name:'Black Slim Jeans', price:40, color:0x303440 },
+  { id:'top-olive', category:'tops', name:'Olive Overshirt', price:38, color:0x46774d },
+  { id:'top-cream', category:'tops', name:'Cream Graphic Tee', price:32, color:0xe6d7b1 },
+  { id:'shoe-white', category:'shoes', name:'White Trainers', price:28, color:0xe8e8df },
+  { id:'shoe-red', category:'shoes', name:'Red High Tops', price:36, color:0xc9443d },
+];
+const wardrobeDefaults = { credits:150, owned:['starter-jeans','starter-top','starter-shoes'], outfit:{ jeans:'starter-jeans', tops:'starter-top', shoes:'starter-shoes' } };
+function loadWardrobe(){
+  try {
+    const saved = JSON.parse(localStorage.getItem(WARDROBE_KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      const valid = new Set(CLOTHING.map(x=>x.id));
+      const owned = Array.isArray(saved.owned) ? saved.owned.filter(x=>valid.has(x)) : wardrobeDefaults.owned.slice();
+      for (const id of wardrobeDefaults.owned) if (!owned.includes(id)) owned.push(id);
+      const outfit = {};
+      for (const cat of ['jeans','tops','shoes']) {
+        const id = saved.outfit?.[cat];
+        outfit[cat] = valid.has(id) && owned.includes(id) ? id : wardrobeDefaults.outfit[cat];
+      }
+      return { credits:Number.isFinite(saved.credits) ? Math.max(0, Math.floor(saved.credits)) : wardrobeDefaults.credits, owned, outfit };
+    }
+  } catch (_) {}
+  return { credits:wardrobeDefaults.credits, owned:wardrobeDefaults.owned.slice(), outfit:{...wardrobeDefaults.outfit} };
+}
+const wardrobe = loadWardrobe();
+function saveWardrobe(){ try { localStorage.setItem(WARDROBE_KEY, JSON.stringify(wardrobe)); } catch (_) {} }
+const clothingById = id => CLOTHING.find(x=>x.id===id) || CLOTHING[0];
 function spawnEntity(idx, x, z, hd, dmg = 0){
   const t = idx >> 2, v = idx & 3, spec = FLEET[t];
   const car = spawnVehicle(phys.world, spec, x, z, hd);
@@ -544,14 +581,112 @@ walker.body.updateMassProperties();
   const part = (w,h,d,col,x,y,z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), paintMat(col)); m.position.set(x,y,z); m.castShadow = true; return m; };
   const limb = (w,h,d,col,x,y,z) => { const p = new THREE.Group(); p.position.set(x,y,z); const m = part(w,h,d,col,0,-h/2,0); p.add(m); walker.g.add(p); return p; };
   walker.legs = [limb(0.17,0.42,0.19,0x2b3a67,-0.1,0.44,0), limb(0.17,0.42,0.19,0x2b3a67,0.1,0.44,0)];
-  walker.g.add(part(0.44,0.4,0.26,0xd8573c,0,0.64,0));
+  const torso = part(0.44,0.4,0.26,0xd8573c,0,0.64,0); walker.g.add(torso);
   walker.arms = [limb(0.12,0.36,0.14,0xd8573c,-0.28,0.82,0), limb(0.12,0.36,0.14,0xd8573c,0.28,0.82,0)];
+  const shoes = [part(0.22,0.12,0.29,0x252832,-0.1,0.04,0.055), part(0.22,0.12,0.29,0x252832,0.1,0.04,0.055)];
+  shoes.forEach(m=>walker.g.add(m));
+  walker.clothes = { jeans:walker.legs.map(p=>p.children[0]), tops:[torso,...walker.arms.map(p=>p.children[0])], shoes };
   walker.g.add(part(0.27,0.27,0.27,0xf0c29c,0,0.98,0));
   walker.g.add(part(0.29,0.11,0.29,0x5a3a22,0,1.14,-0.01));
   walker.g.add(part(0.29,0.2,0.08,0x5a3a22,0,1.04,-0.11));
   walker.g.visible = false; scene.add(walker.g);
 }
+function applyOutfit(){
+  for (const cat of ['jeans','tops','shoes']) {
+    const color = clothingById(wardrobe.outfit[cat]).color;
+    for (const mesh of walker.clothes[cat]) mesh.material = paintMat(color);
+  }
+}
+applyOutfit();
 const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.32,0.6,4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color:0xffd34d })); arrow.visible = false; scene.add(arrow);
+
+// THREADS has its own small map layer so entering it hides the town without unloading it.
+const shopMap = new THREE.Group(); scene.add(shopMap);
+const shopCenter = { x:300, z:300 };
+function shopBox(x,y,z,w,h,d,color){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), paintMat(color));
+  m.position.set(x,y,z); m.castShadow = m.receiveShadow = true; m.layers.set(1); shopMap.add(m); return m;
+}
+function shopCollider(x,y,z,w,h,d){
+  const b = new CANNON.Body({ mass:0, material:phys.world.defaultMaterial });
+  b.addShape(new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2))); b.position.set(x,y,z); phys.world.addBody(b); return b;
+}
+function shopWall(x,z,w,h,d,color=0xd7d0bd){
+  shopBox(x,h/2,z,w,h,d,color); shopCollider(x,h/2,z,w,h,d);
+}
+shopBox(shopCenter.x,-0.12,shopCenter.z,20,0.24,20,0xb8b5ac);
+shopBox(shopCenter.x,-0.005,shopCenter.z,19.6,0.02,19.6,0xcfcabf);
+shopWall(290.2,300,0.4,4,20,0xd8d1c0); shopWall(309.8,300,0.4,4,20,0xd8d1c0);
+shopWall(300,309.8,20,4,0.4,0xd8d1c0);
+shopWall(293,290.2,6,4,0.4,0xd8d1c0); shopWall(307,290.2,6,4,0.4,0xd8d1c0);
+shopBox(300,3.45,309.48,19.2,0.45,0.18,0x7a3fc7);
+shopBox(300,3.12,309.33,5.8,0.14,0.12,0xffd34d);
+
+// Denim rail on the left, tops along the back wall, and shoes on the right.
+shopBox(291.65,0.09,300,2.6,0.18,0.72,0x6a5846); shopCollider(291.65,0.18,300,2.6,0.36,0.72);
+for (const z of [298.75,301.25]) shopBox(291.7,0.98,z,0.12,1.8,0.12,0x56616b);
+shopBox(291.7,1.88,300,0.12,0.12,2.62,0xb9c1c7);
+const denimItems = CLOTHING.filter(x=>x.category==='jeans' && !x.starter);
+denimItems.forEach((it,i)=>{
+  const z=299.28+i*1.42, c=it.color;
+  shopBox(292.18,1.35,z,0.66,0.08,0.08,0xffd34d);
+  shopBox(292.18,0.88,z,0.56,0.92,0.28,c); shopBox(292.0,0.35,z,0.22,0.44,0.28,c); shopBox(292.36,0.35,z,0.22,0.44,0.28,c);
+});
+shopBox(300,0.09,308.15,2.8,0.18,0.72,0x6a5846); shopCollider(300,0.18,308.15,2.8,0.36,0.72);
+for (const x of [298.75,301.25]) shopBox(x,1.1,308.2,0.12,2.0,0.12,0x56616b);
+shopBox(300,2.08,308.2,2.62,0.12,0.12,0xb9c1c7);
+const topItems = CLOTHING.filter(x=>x.category==='tops' && !x.starter);
+topItems.forEach((it,i)=>{
+  const x=299.28+i*1.42;
+  shopBox(x,1.62,307.72,0.08,0.08,0.08,0xffd34d); shopBox(x,1.08,307.72,0.68,0.94,0.28,it.color);
+  shopBox(x-0.42,1.12,307.72,0.18,0.46,0.28,it.color); shopBox(x+0.42,1.12,307.72,0.18,0.46,0.28,it.color);
+});
+shopBox(308.15,0.08,300,0.72,0.16,2.7,0x6a5846); shopCollider(308.15,0.2,300,0.72,0.4,2.7);
+for (const y of [0.55,1.2,1.85]) shopBox(308.15,y,300,0.78,0.1,2.7,0xb9c1c7);
+const shoeItems = CLOTHING.filter(x=>x.category==='shoes' && !x.starter);
+shoeItems.forEach((it,i)=>{
+  const z=299.28+i*1.42, y=0.68+(i%2)*0.65;
+  shopBox(307.55,y,z-0.16,0.34,0.2,0.42,it.color); shopBox(307.55,y,z+0.16,0.34,0.2,0.42,it.color);
+});
+for (const [x,z,c] of [[294,300,0x315db6],[300,305.7,0x46774d],[305.7,300,0xe8e8df]]) shopBox(x,0.035,z,0.52,0.07,0.52,c);
+shopMap.traverse(o=>{ if (o.isMesh) o.layers.set(1); });
+const shopStations = [
+  { category:'jeans', name:'JEANS RAIL', x:294, z:300 },
+  { category:'tops', name:'TOPS RAIL', x:300, z:305.7 },
+  { category:'shoes', name:'SHOE SHELVES', x:305.7, z:300 },
+];
+function clothingDoor(){
+  const h=Lo.clothingShop; if (!h) return { x:0, z:0, hd:0 };
+  const ry=ryOf(h.f), lx=h.w*0.37, lz=h.d/2+1.55, c=Math.cos(ry), s=Math.sin(ry);
+  return { x:h.x+lx*c+lz*s, z:h.z-lx*s+lz*c, hd:ry };
+}
+function findExteriorStore(){
+  const d=clothingDoor(), p=walker.body.position;
+  return Math.hypot(p.x-d.x,p.z-d.z)<2.65 ? d : null;
+}
+function findStoreTarget(){
+  const p=walker.body.position, door={ kind:'exit', name:'STORE EXIT', x:300, z:292.15 }, candidates=[door,...shopStations];
+  let best=null, bd=2.55;
+  for (const t of candidates){ const d=Math.hypot(p.x-t.x,p.z-t.z); if (d<bd){ best=t; bd=d; } }
+  return best;
+}
+function setShopLayers(layer){
+  camera.layers.set(layer); walker.g.traverse(o=>o.layers.set(layer)); arrow.layers.set(layer);
+}
+function enterClothingShop(){
+  if (!Lo.clothingShop) return;
+  closeWardrobe(); inShop=true; document.body.classList.add('shop'); setShopLayers(1);
+  scene.background=shopBackground; updateShopBalance();
+  walker.body.position.set(shopCenter.x,WR+0.04,292.15); walker.body.velocity.set(0,0,0); walker.body.angularVelocity.set(0,0,0); walker.face=0;
+  camTarget.copy(walker.body.position); look.copy(walker.body.position); frustTarget=15; toast('WELCOME TO THREADS');
+}
+function leaveClothingShop(){
+  closeWardrobe(); const d=clothingDoor(), y=hgt(d.x,d.z)+WR+0.08;
+  inShop=false; document.body.classList.remove('shop'); setShopLayers(0);
+  scene.background=cityBackground;
+  walker.body.position.set(d.x,y,d.z); walker.body.velocity.set(0,0,0); walker.body.angularVelocity.set(0,0,0); walker.face=d.hd;
+  camTarget.copy(walker.body.position); look.copy(walker.body.position); frustTarget=15; toast('BACK IN TIPTON');
+}
 
 function setMode(foot){
   onFoot = foot; document.body.classList.toggle('foot', foot);
@@ -600,7 +735,48 @@ function findTarget(){
   }
   return best;
 }
-function act(){ if (onFoot){ const t = findTarget(); if (t) enterVehicle(t); else toast('NO VEHICLE NEAR'); } else exitVehicle(); }
+const shopOverlayEl=document.getElementById('shopOverlay'), shopItemsEl=document.getElementById('shopItems'), shopTitleEl=document.getElementById('shopTitle'), shopBalanceEl=document.getElementById('shopBalance'), shopHintEl=document.getElementById('shopHint');
+function updateShopBalance(){ shopBalanceEl.textContent=`£${wardrobe.credits}`; }
+function openWardrobe(category){
+  if (!inShop) return;
+  shopPanelOpen=true; document.body.classList.add('shopOpen'); shopOverlayEl.classList.add('open'); shopOverlayEl.setAttribute('aria-hidden','false');
+  shopTitleEl.textContent=category.toUpperCase(); updateShopBalance(); shopItemsEl.replaceChildren();
+  for (const item of CLOTHING.filter(x=>x.category===category && !x.starter)){
+    const card=document.createElement('div'); card.className='shopItem';
+    const swatch=document.createElement('span'); swatch.className='shopSwatch'; swatch.style.backgroundColor=`#${item.color.toString(16).padStart(6,'0')}`;
+    const name=document.createElement('span'); name.className='shopItemName'; name.textContent=item.name;
+    const price=document.createElement('span'); price.className='shopPrice'; price.textContent=`£${item.price}`;
+    const owned=wardrobe.owned.includes(item.id), worn=wardrobe.outfit[category]===item.id;
+    const button=document.createElement('button'); button.className='shopBuy';
+    button.textContent=worn?'WORN':owned?'WEAR':`BUY £${item.price}`; button.disabled=worn || (!owned && wardrobe.credits<item.price);
+    button.addEventListener('click',()=>{
+      if (!wardrobe.owned.includes(item.id)) {
+        if (wardrobe.credits<item.price){ toast('NOT ENOUGH CREDITS'); return; }
+        wardrobe.credits-=item.price; wardrobe.owned.push(item.id); toast(`BOUGHT ${item.name.toUpperCase()}`);
+      } else toast(`EQUIPPED ${item.name.toUpperCase()}`);
+      wardrobe.outfit[category]=item.id; saveWardrobe(); applyOutfit(); openWardrobe(category);
+    });
+    card.append(swatch,name,price,button); shopItemsEl.append(card);
+  }
+}
+function closeWardrobe(){
+  shopPanelOpen=false; document.body.classList.remove('shopOpen');
+  if (shopOverlayEl){ shopOverlayEl.classList.remove('open'); shopOverlayEl.setAttribute('aria-hidden','true'); }
+}
+document.getElementById('shopClose').addEventListener('click',closeWardrobe);
+shopOverlayEl.addEventListener('pointerdown',e=>{ if(e.target===shopOverlayEl) closeWardrobe(); });
+function act(){
+  if (!onFoot){ exitVehicle(); return; }
+  if (shopPanelOpen) return;
+  if (inShop){
+    const t=findStoreTarget();
+    if (!t){ toast('WALK TO A RACK'); return; }
+    if (t.kind==='exit') leaveClothingShop(); else openWardrobe(t.category);
+    return;
+  }
+  if (findExteriorStore()){ enterClothingShop(); return; }
+  const t=findTarget(); if (t) enterVehicle(t); else toast('NO VEHICLE NEAR');
+}
 actBtn.addEventListener('pointerdown', e => { e.preventDefault(); act(); });
 
 // ---------- the town comes alive: depot, parked cars, AI traffic, pedestrians ----------
@@ -691,14 +867,16 @@ addEventListener('contextmenu', e=>e.preventDefault());
 const keys = new Set();
 addEventListener('keydown', e=>{
   if (e.repeat) return; keys.add(e.code);
+  if (e.code==='Escape'){ e.preventDefault(); if (shopPanelOpen) closeWardrobe(); else if (inShop) leaveClothingShop(); return; }
   if (e.code==='KeyP') cycleRes(); if (e.code==='KeyR') resetToRoad(); if (e.code==='KeyO') toggleOutline(); if (e.code==='KeyM') toggleSound();
   if (e.code==='KeyF'||e.code==='Enter') act();
-  if (e.code==='KeyG') toggleGarage(); if (e.code==='KeyE'||e.code==='BracketRight') { if(!onFoot) selectVehicle(curIdx+1); } if (e.code==='KeyQ'||e.code==='BracketLeft') { if(!onFoot) selectVehicle(curIdx-1); }
+  if (e.code==='KeyG' && !inShop) toggleGarage(); if (e.code==='KeyE'||e.code==='BracketRight') { if(!onFoot) selectVehicle(curIdx+1); } if (e.code==='KeyQ'||e.code==='BracketLeft') { if(!onFoot) selectVehicle(curIdx-1); }
 });
 addEventListener('keyup', e=>keys.delete(e.code));
 
 function cycleRes(){ resIdx = (resIdx+1)%RES.length; resize(); }
 function resetToRoad(){
+  if (inShop){ closeWardrobe(); walker.body.position.set(shopCenter.x,WR+0.04,292.15); walker.body.velocity.set(0,0,0); walker.face=0; return; }
   const p = onFoot ? walker.body.position : player.chassis.position;
   let bi = 0, bj = 0, dv = 1e9, dh = 1e9;
   XS.forEach((x,i) => { if (Math.abs(p.x-x) < dv){ dv = Math.abs(p.x-x); bi = i; } }); ZS.forEach((z,j) => { if (Math.abs(p.z-z) < dh){ dh = Math.abs(p.z-z); bj = j; } });
@@ -853,7 +1031,7 @@ function frame(){
   const horn = input.horn || keys.has('KeyH');
   // pedestrian target velocity (screen-relative: stick up = away from the camera)
   let tvx = 0, tvz = 0, wspeed = 0;
-  if (onFoot){
+  if (onFoot && !shopPanelOpen){
     const sy = Math.max(-1, Math.min(1, input.fwd + (kU?1:0) - (kD?1:0))), m = Math.hypot(sx, sy);
     if (m > 0.08){
       wspeed = m > 0.85 ? 5.4 : 1.6 + m*3.2;
@@ -864,11 +1042,13 @@ function frame(){
     }
   }
   // the living town: AI cars and pedestrians react to your vehicles (and to you on foot)
-  extList.length = 0;
-  for (const e of vehicles){ if (!e.car) continue; const c = e.car.chassis, yw = vehYaw(e); extList.push({ x:c.position.x, z:c.position.z, hd:yw, L:e.spec.L, W:e.spec.W, v:c.velocity.x*Math.sin(yw) + c.velocity.z*Math.cos(yw) }); }
-  if (onFoot) extList.push({ x:walker.body.position.x, z:walker.body.position.z, hd:0, L:0.7, W:0.7, v:0 });
-  town.update(dt, extList); syncAI(); syncPeds(); updateLights();
-  for (const ev of town.events){ toast('OOPS!'); shake = Math.min(1, shake + 0.35); crashSound(6); spawnSparks(new THREE.Vector3(ev.x, 0.6, ev.z), 5, 3); }
+  if (!inShop){
+    extList.length = 0;
+    for (const e of vehicles){ if (!e.car) continue; const c = e.car.chassis, yw = vehYaw(e); extList.push({ x:c.position.x, z:c.position.z, hd:yw, L:e.spec.L, W:e.spec.W, v:c.velocity.x*Math.sin(yw) + c.velocity.z*Math.cos(yw) }); }
+    if (onFoot) extList.push({ x:walker.body.position.x, z:walker.body.position.z, hd:0, L:0.7, W:0.7, v:0 });
+    town.update(dt, extList); syncAI(); syncPeds(); updateLights();
+    for (const ev of town.events){ toast('OOPS!'); shake = Math.min(1, shake + 0.35); crashSound(6); spawnSparks(new THREE.Vector3(ev.x, 0.6, ev.z), 5, 3); }
+  }
   acc += dt;
   let n = 0;
   while (acc >= STEP && n < 4){
@@ -899,16 +1079,23 @@ function frame(){
   }
   const wp = walker.body.position;
   if (onFoot){
-    if (wp.y < -30){ walker.body.position.set(START.x + 3, 2, START.z); walker.body.velocity.set(0,0,0); }
+    if (wp.y < -30){ if (inShop) walker.body.position.set(shopCenter.x,WR+0.04,292.15); else walker.body.position.set(START.x + 3, 2, START.z); walker.body.velocity.set(0,0,0); }
     const hs = Math.hypot(walker.body.velocity.x, walker.body.velocity.z);
     walker.phase += hs*dt*3.4; const k = Math.min(1, hs/2.2), sw = Math.sin(walker.phase)*0.95*k;
     walker.legs[0].rotation.x = sw; walker.legs[1].rotation.x = -sw; walker.arms[0].rotation.x = -sw*0.8; walker.arms[1].rotation.x = sw*0.8;
     walker.g.position.set(wp.x, wp.y - WR + Math.abs(Math.cos(walker.phase))*0.04*k, wp.z); walker.g.rotation.y = walker.face;
     focus = wp;
-    const t = findTarget();
-    actBtn.classList.toggle('dim', !t);
-    if (t){ const q = vehPos(t); arrow.visible = true; arrow.position.set(q.x, (t.static ? 0 : q.y) + t.spec.H + 1.3 + Math.sin(performance.now()/180)*0.15, q.z); arrow.rotation.y += dt*3;
-      nameEl.textContent = `▶ ${t.spec.name}`; } else { arrow.visible = false; nameEl.textContent = 'ON FOOT'; }
+    if (inShop){
+      const t=findStoreTarget(); actBtn.textContent=t?(t.kind==='exit'?'EXIT SHOP':'BROWSE'):'WALK'; actBtn.classList.toggle('dim',!t);
+      if (t){ arrow.visible=true; arrow.position.set(t.x,2.85+Math.sin(performance.now()/180)*0.15,t.z); arrow.rotation.y+=dt*3; nameEl.textContent=`THREADS · ${t.name}`; shopHintEl.textContent=t.kind==='exit'?'PRESS F TO LEAVE THREADS':`PRESS F TO BROWSE ${t.name}`; }
+      else { arrow.visible=false; nameEl.textContent='THREADS CLOTHING'; shopHintEl.textContent='WALK TO A RACK · PRESS F TO BROWSE'; }
+    } else {
+      const door=findExteriorStore(), t=door?{kind:'store',name:'THREADS CLOTHING'}:findTarget();
+      actBtn.textContent=door?'ENTER SHOP':'ENTER'; actBtn.classList.toggle('dim',!t);
+      if (door){ arrow.visible=true; arrow.position.set(door.x,hgt(door.x,door.z)+4.2+Math.sin(performance.now()/180)*0.15,door.z); arrow.rotation.y+=dt*3; nameEl.textContent='▶ THREADS CLOTHING'; }
+      else if (t){ const q=vehPos(t); arrow.visible=true; arrow.position.set(q.x,(t.static?0:q.y)+t.spec.H+1.3+Math.sin(performance.now()/180)*0.15,q.z); arrow.rotation.y+=dt*3; nameEl.textContent=`▶ ${t.spec.name}`; }
+      else { arrow.visible=false; nameEl.textContent='ON FOOT'; }
+    }
   } else { actBtn.classList.toggle('dim', Math.abs(speed) > 6); focus = active.car.chassis.position; }
   for (const p of props){ p.m.position.copy(p.body.position); p.m.quaternion.copy(p.body.quaternion); }
   for (const d of dust){ if (!d.visible) continue; d.userData.life -= dt*1.5; d.position.y += dt*0.7; d.scale.setScalar(Math.max(0.01, d.userData.life)); if (d.userData.life<=0) d.visible=false; }
@@ -923,7 +1110,7 @@ function frame(){
   else { if (st.air > 0.6) toast(`AIR ${st.air.toFixed(1)}s!`); st.air = 0; }
   const dep = yardDist(focus.x, focus.z) < 0.5;
   if (dep && !st.depot) toast('FLEET DEPOT'); st.depot = dep;
-  const sn = streetAt(focus.x, focus.z); if (sn !== st.street){ st.street = sn; streetEl.textContent = sn.toUpperCase(); }
+  const sn = inShop?'THREADS CLOTHING':streetAt(focus.x, focus.z); if (sn !== st.street){ st.street = sn; streetEl.textContent = sn.toUpperCase(); }
   const dt2 = onFoot ? '' : dmgText(); if (dt2 !== st.hud){ st.hud = dt2; dmgEl.textContent = dt2 || 'DMG'; dmgEl.classList.toggle('bad', !!active && active.damage > 0.6); }
   if (onFoot) updateAudio(0, false, 0, dt, null, false); else updateAudio(speed, inp.gas, slip, dt, active.spec, horn);
   spdEl.textContent = onFoot ? `${(Math.hypot(walker.body.velocity.x, walker.body.velocity.z)*3.6).toFixed(0)} KM/H · WALKING` : `${Math.round(Math.abs(speed)*3.6)} KM/H${speed < -0.5 ? ' R' : ''}`;

@@ -242,7 +242,7 @@ export function streetAt(x, z) {
 // ---------- static layout: houses, shops, furniture ----------
 export function makeLayout() {
   const r = mulberry(4242), pick = a => a[Math.floor(r() * a.length)], ra = (a, b) => a + (b - a) * r();
-  const Lo = { houses: [], walls: [], trees: [], lamps: [], poles: [], props: [], parked: [], boats: [], blocks: [], stripes: [], bays: [] };
+  const Lo = { houses: [], walls: [], trees: [], lamps: [], poles: [], props: [], parked: [], boats: [], blocks: [], stripes: [], bays: [], clothingShop: null };
   const BRICK = [0xa8432f, 0xb5653a, 0x8a3b2c, 0xc9a56b, 0xb04a34, 0x9c5a3c, 0xd8cfb8], ROOF = [0x4a4f5a, 0xb8582f, 0x5a5e68, 0x6b4a3a], DOOR = [0xc0392b, 0x2a5db0, 0x2e8b57, 0x1b1b1f, 0xe0b020, 0x7a3fa0, 0xeeeeee];
   const FASC = [0xd23b3b, 0x2d6cdf, 0x2fa84f, 0xf2b01e, 0x8a3fc7, 0xe8e0c8, 0x1f2a44, 0xe36d1e];
   const terrace = () => ({ kind: 'house', w: ra(4.6, 5.8), h: ra(5.0, 5.6), brick: pick(BRICK), roof: pick(ROOF), door: pick(DOOR), chim: r() < 0.6, bay: r() < 0.45 });
@@ -254,6 +254,10 @@ export function makeLayout() {
       const rec = Object.assign({}, g, { w, d: depth });
       if (side === 'N') { rec.x = c; rec.z = B[2] + depth / 2; rec.f = 3; } else if (side === 'S') { rec.x = c; rec.z = B[3] - depth / 2; rec.f = 1; }
       else if (side === 'W') { rec.z = c; rec.x = B[0] + depth / 2; rec.f = 2; } else { rec.z = c; rec.x = B[1] - depth / 2; rec.f = 0; }
+      if (rec.kind === 'shop' && !Lo.clothingShop) {
+        rec.store = 'threads'; rec.fascia = 0x7a3fc7; rec.awning = 0xffd34d;
+        Lo.clothingShop = rec;
+      }
       Lo.houses.push(rec);
     }
   }
