@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Joyride City</title>
-<meta name="claude:search" content="A living pixel-art British town (Tipton and Dudley in the Black Country) to drive and walk around: terraced streets, canal with narrowboats, Dudley Castle hill, traffic lights, a roundabout, zebra crossings, AI traffic driving on the left and pedestrians. Drive any of 100 British vehicles, handbrake drift, crash damage, get out and walk, hijack any car. Touch controls.">
+<meta name="claude:search" content="A living pixel-art British town (Tipton and Dudley in the Black Country) to drive and walk around: terraced streets, canal with narrowboats, Dudley Castle hill, traffic lights, a roundabout, zebra crossings, AI traffic driving on the left and pedestrians. Drive British vehicles and Japanese-inspired sports cars, handbrake drift, crash damage, get out and walk, hijack any car. Touch controls.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
@@ -93,7 +93,7 @@ body.foot #gas,body.foot #brake,body.foot #horn,body.foot #hb,body.foot #prevBtn
 #dmg.bad{color:#ff6b5a}
 body.foot #hb{display:none}
 </style>
-<div id="garage"><div id="gHead"><h2>GARAGE</h2><div id="gTabs"><button class="active" data-cat="All">ALL 100</button><button data-cat="Cars">CARS</button><button data-cat="Vans">VANS</button><button data-cat="Emergency">EMERGENCY</button><button data-cat="Trucks">TRUCKS</button><button data-cat="Farm &amp; Bus">FARM &amp; BUS</button></div><button id="gClose">CLOSE ✕</button></div><div id="gGrid"></div></div>
+<div id="garage"><div id="gHead"><h2>GARAGE</h2><div id="gTabs"><button class="active" data-cat="All">ALL</button><button data-cat="Cars">CARS</button><button data-cat="Imports">IMPORTS</button><button data-cat="Vans">VANS</button><button data-cat="Emergency">EMERGENCY</button><button data-cat="Trucks">TRUCKS</button><button data-cat="Farm &amp; Bus">FARM &amp; BUS</button></div><button id="gClose">CLOSE ✕</button></div><div id="gGrid"></div></div>
 <div class="overlay" id="rotate"><h1>↻</h1><p>Rotate your phone to landscape</p></div>
 <style>
 /* pixel-art UI: notched corners, hard bevels, no smooth curves */

@@ -87,9 +87,9 @@ export function spawnVehicle(world, spec, x, z, heading) {
     vehicle.addWheel({
       radius: a.R, directionLocal: new CANNON.Vec3(0, -1, 0), axleLocal: new CANNON.Vec3(-1, 0, 0),
       suspensionStiffness: STIFF, suspensionRestLength: REST, dampingRelaxation: 2.6, dampingCompression: 3.2,
-      maxSuspensionForce: 1e6, rollInfluence: tall ? 0.05 : 0.12, maxSuspensionTravel: 0.35,
+      maxSuspensionForce: 1e6, rollInfluence: tall ? 0.05 : 0.12, maxSuspensionTravel: spec.suspensionTravel ?? 0.35,
       customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true,
-      frictionSlip: a.steer ? 2.6 : 2.1,
+      frictionSlip: a.steer ? (spec.frontGrip ?? 2.6) : (spec.rearGrip ?? 2.1),
       chassisConnectionPointLocal: new CANNON.Vec3(side * a.x, a.R - Rmax, a.y),
     });
     if (a.steer) steerIdx.push(i);
@@ -123,7 +123,7 @@ export function drive(car, input, dt) {
   const fwd = chassis.quaternion.vmult(new CANNON.Vec3(0, 0, 1), tmp);
   const speed = chassis.velocity.dot(fwd);
   const steerMax = Math.max(0.2, 0.6 * Math.sqrt(2.7 / car.wb) - Math.abs(speed) * 0.01);
-  state.steer += ((input.steer || 0) * steerMax - state.steer) * Math.min(1, dt * 10);
+  state.steer += ((input.steer || 0) * steerMax - state.steer) * Math.min(1, dt * (spec.steeringResponse ?? 10));
   for (const i of car.steerIdx) vehicle.setSteeringValue(-state.steer, i);
 
   const nW = vehicle.wheelInfos.length, mk = spec.mass / 350;
@@ -139,13 +139,15 @@ export function drive(car, input, dt) {
   if (input.gas && speed < -1) { brake = BR; force = 0; }
   if (!input.gas && !input.brake) brake = 1.2 * mk * 4 / nW;
   // handbrake: locks and unglues the rear wheels so the tail swings out (drift); grip creeps back after release
-  state.rear = state.rear === undefined ? 2.1 : state.rear;
-  state.rear += ((hb ? TUNE.g : 2.1) - state.rear) * Math.min(1, dt * (hb ? 14 : 3.2));
+  const rearGrip = spec.rearGrip ?? 2.1;
+  const frontGrip = spec.frontGrip ?? 2.6;
+  state.rear ??= rearGrip;
+  state.rear += ((hb ? TUNE.g : rearGrip) - state.rear) * Math.min(1, dt * (hb ? 14 : 3.2));
   if (hb) force *= 0.3;
   if (input.park) { force = 0; brake = 4.5 * BR; }
   for (let i = 0; i < nW; i++) {
     const rear = !car.steerIdx.includes(i), wi = vehicle.wheelInfos[i];
-    wi.frictionSlip = rear ? state.rear : 2.6;
+    wi.frictionSlip = rear ? state.rear : frontGrip;
     vehicle.applyEngineForce(car.driveIdx.includes(i) ? -force : 0, i);
     vehicle.setBrake(rear && hb ? (input.gas ? 0.15 : TUNE.bk) * BR : brake, i);
   }
@@ -169,7 +171,7 @@ export function drive(car, input, dt) {
         state.keepV = Math.min(state.keepV, state.keepV0);
         if (sp < state.keepV) { const m = state.keepV / sp; chassis.velocity.x *= m; chassis.velocity.z *= m; }
       }
-      else if (state.rear < 2.05) {
+      else if (state.rear < rearGrip - 0.05) {
         // grip coming back: straighten the car out along its travel (no snap-spin) and carry the speed out of the slide
         chassis.angularVelocity.y += Math.max(-14, Math.min(14, 14 * beta - 6 * chassis.angularVelocity.y)) * dt * gate;
         if (state.hbOn === false && state.keepV) { state.keepV = Math.max(4, state.keepV - (input.gas ? 3 : 8) * dt); if (sp < state.keepV && Math.abs(beta) > 0.12) { const m = Math.min(1.03, state.keepV / sp); chassis.velocity.x *= m; chassis.velocity.z *= m; } }

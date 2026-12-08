@@ -1,7 +1,16 @@
 # Joyride City
 
-A pixel-art 3D driving game for the browser: a living British town with AI traffic, traffic lights, a roundabout and pedestrians. Drive 100 British vehicles, drift with the handbrake, crash and wreck things, get out and hijack any car.
+A pixel-art 3D driving game for the browser. Explore a British town with AI traffic, traffic lights, a roundabout and pedestrians. Drive 140 vehicles and paint variants, drift with the handbrake, crash and wreck things, get out and hijack any car.
 
-Open `index.html` in a browser (landscape, touch controls on mobile). Keyboard: arrows/WASD, Space handbrake, F get in/out, Q/E swap vehicle, G garage, H horn.
+Open `index.html` in a browser (landscape, touch controls on mobile). Keyboard controls are arrows/WASD to drive, Space for the handbrake, F to get in/out, Q/E to swap vehicles, G for the garage, and H to honk. Find the Kestrel RS, Tsukimi GT and Aokaze R under **Imports** in the garage.
 
-Built with three.js and cannon-es. Vehicles are modelled in Blender (`fleet/fleet.py`). `src/` holds the game source parts and the build script that inlines everything into `index.html`.
+Find the Fellrunner Rally, Ironwood V8 and Peregrine S under **Cars**, and the Komame Kei Pickup under **Trucks**.
+
+The Nissan Qashqai crossover, Volvo V90 Estate, and Citroën Picasso MPV are also in **Cars**.
+
+Built with three.js and cannon-es. Rebuild the Blender fleet and the standalone game page from the repository root:
+
+```sh
+blender --background --python-exit-code 1 --python fleet/fleet.py
+python3 src/build.py
+```

@@ -1762,5 +1762,682 @@
     "accent": "#f2f2f0"
    }
   ]
+ },
+ {
+  "L": 4.28,
+  "W": 1.74,
+  "H": 1.15,
+  "axles": [
+   {
+    "y": 1.285,
+    "R": 0.3,
+    "x": 0.7925,
+    "w": 0.235,
+    "steer": 1,
+    "drive": 0
+   },
+   {
+    "y": -1.285,
+    "R": 0.3,
+    "x": 0.7925,
+    "w": 0.235,
+    "steer": 0,
+    "drive": 1
+   }
+  ],
+  "hull": [
+   [
+    -2.14,
+    2.14,
+    0.17,
+    0.76,
+    1.74
+   ],
+   [
+    -1.35,
+    0.6,
+    0.76,
+    1.15,
+    1.43
+   ]
+  ],
+  "mass": 275,
+  "power": 1.36,
+  "vmax": 42,
+  "id": "kestrel",
+  "name": "Kestrel RS",
+  "cat": "Imports",
+  "variants": [
+   {
+    "name": "Jade",
+    "paint": "#28a888",
+    "accent": "#212e3b"
+   },
+   {
+    "name": "Chalk White",
+    "paint": "#f1eee6",
+    "accent": "#a92c45"
+   },
+   {
+    "name": "Sunset Coral",
+    "paint": "#ef6545",
+    "accent": "#52323c"
+   },
+   {
+    "name": "Deep Violet",
+    "paint": "#6551a6",
+    "accent": "#d7a345"
+   }
+  ]
+ },
+ {
+  "L": 4.46,
+  "W": 1.92,
+  "H": 1.23,
+  "axles": [
+   {
+    "y": 1.33,
+    "R": 0.32,
+    "x": 0.86,
+    "w": 0.28,
+    "steer": 1,
+    "drive": 0
+   },
+   {
+    "y": -1.33,
+    "R": 0.32,
+    "x": 0.86,
+    "w": 0.28,
+    "steer": 0,
+    "drive": 1
+   }
+  ],
+  "hull": [
+   [
+    -2.23,
+    2.23,
+    0.18,
+    0.81,
+    1.92
+   ],
+   [
+    -1.42,
+    0.61,
+    0.81,
+    1.23,
+    1.5
+   ]
+  ],
+  "mass": 335,
+  "power": 1.7,
+  "vmax": 49,
+  "id": "tsukimi",
+  "name": "Tsukimi GT",
+  "cat": "Imports",
+  "variants": [
+   {
+    "name": "Mango Pearl",
+    "paint": "#f4a23e",
+    "accent": "#253043"
+   },
+   {
+    "name": "Wine Red",
+    "paint": "#9e294c",
+    "accent": "#301e30"
+   },
+   {
+    "name": "Glacier Blue",
+    "paint": "#85c5d6",
+    "accent": "#2b4c72"
+   },
+   {
+    "name": "Carbon",
+    "paint": "#33383e",
+    "accent": "#b64539"
+   }
+  ]
+ },
+ {
+  "L": 4.5,
+  "W": 1.84,
+  "H": 1.36,
+  "axles": [
+   {
+    "y": 1.38,
+    "R": 0.33,
+    "x": 0.8300000000000001,
+    "w": 0.26,
+    "steer": 1,
+    "drive": 1
+   },
+   {
+    "y": -1.38,
+    "R": 0.33,
+    "x": 0.8300000000000001,
+    "w": 0.26,
+    "steer": 0,
+    "drive": 1
+   }
+  ],
+  "hull": [
+   [
+    -2.25,
+    2.25,
+    0.21,
+    0.85,
+    1.84
+   ],
+   [
+    -1.37,
+    0.75,
+    0.85,
+    1.36,
+    1.57
+   ]
+  ],
+  "mass": 360,
+  "power": 1.52,
+  "vmax": 45,
+  "id": "aokaze",
+  "name": "Aokaze R",
+  "cat": "Imports",
+  "variants": [
+   {
+    "name": "Cobalt Blue",
+    "paint": "#3663d8",
+    "accent": "#2a303c"
+   },
+   {
+    "name": "Gunmetal",
+    "paint": "#656a76",
+    "accent": "#b8c2cb"
+   },
+   {
+    "name": "Pearl White",
+    "paint": "#ebedeb",
+    "accent": "#416cc0"
+   },
+   {
+    "name": "Bronze",
+    "paint": "#9e7047",
+    "accent": "#2c2d34"
+   }
+  ]
+ },
+ {
+  "L": 4.04,
+  "W": 1.84,
+  "H": 1.68,
+  "axles": [
+   {
+    "y": 1.295,
+    "R": 0.37,
+    "x": 0.8300000000000001,
+    "w": 0.26,
+    "steer": 1,
+    "drive": 1
+   },
+   {
+    "y": -1.295,
+    "R": 0.37,
+    "x": 0.8300000000000001,
+    "w": 0.26,
+    "steer": 0,
+    "drive": 1
+   }
+  ],
+  "hull": [
+   [
+    -2.02,
+    2.02,
+    0.35,
+    1.02,
+    1.84
+   ],
+   [
+    -1.93,
+    0.9,
+    1.02,
+    1.61,
+    1.52
+   ]
+  ],
+  "mass": 310,
+  "power": 1.45,
+  "vmax": 39,
+  "suspensionTravel": 0.48,
+  "steeringResponse": 13,
+  "id": "fellrunner",
+  "name": "Fellrunner Rally",
+  "cat": "Cars",
+  "variants": [
+   {
+    "name": "Forest Stage",
+    "paint": "#287a54",
+    "accent": "#f4dc83"
+   },
+   {
+    "name": "Snow Stage",
+    "paint": "#ecefea",
+    "accent": "#2f62c4"
+   },
+   {
+    "name": "Gravel Stage",
+    "paint": "#e37b32",
+    "accent": "#252d3b"
+   },
+   {
+    "name": "Night Stage",
+    "paint": "#454d69",
+    "accent": "#f0f0ef"
+   }
+  ]
+ },
+ {
+  "L": 3.3,
+  "W": 1.43,
+  "H": 1.76,
+  "axles": [
+   {
+    "y": 1.04,
+    "R": 0.245,
+    "x": 0.68,
+    "w": 0.15,
+    "steer": 1,
+    "drive": 0
+   },
+   {
+    "y": -0.88,
+    "R": 0.245,
+    "x": 0.68,
+    "w": 0.15,
+    "steer": 0,
+    "drive": 1
+   }
+  ],
+  "mass": 215,
+  "power": 0.59,
+  "vmax": 22,
+  "hull": [
+   [
+    -1.65,
+    0.24,
+    0.24,
+    0.82,
+    1.43
+   ],
+   [
+    0.24,
+    1.65,
+    0.22,
+    1.76,
+    1.43
+   ]
+  ],
+  "id": "komame",
+  "name": "Komame Kei Pickup",
+  "cat": "Trucks",
+  "variants": [
+   {
+    "name": "Mint",
+    "paint": "#8bc5a5",
+    "accent": "#32474f"
+   },
+   {
+    "name": "Cream",
+    "paint": "#e9d7ad",
+    "accent": "#636c70"
+   },
+   {
+    "name": "Harbour Blue",
+    "paint": "#4e8eb6",
+    "accent": "#e5e0ca"
+   },
+   {
+    "name": "Persimmon",
+    "paint": "#cc694a",
+    "accent": "#28303f"
+   }
+  ]
+ },
+ {
+  "L": 4.94,
+  "W": 1.98,
+  "H": 1.3,
+  "axles": [
+   {
+    "y": 1.475,
+    "R": 0.34,
+    "x": 0.89,
+    "w": 0.28,
+    "steer": 1,
+    "drive": 0
+   },
+   {
+    "y": -1.475,
+    "R": 0.34,
+    "x": 0.89,
+    "w": 0.28,
+    "steer": 0,
+    "drive": 1
+   }
+  ],
+  "hull": [
+   [
+    -2.47,
+    2.47,
+    0.23,
+    0.86,
+    1.98
+   ],
+   [
+    -1.52,
+    0.49,
+    0.86,
+    1.3,
+    1.6
+   ]
+  ],
+  "mass": 405,
+  "power": 1.84,
+  "vmax": 46,
+  "rearGrip": 1.65,
+  "engine": "v8",
+  "id": "ironwood",
+  "name": "Ironwood V8",
+  "cat": "Cars",
+  "variants": [
+   {
+    "name": "Burnt Orange",
+    "paint": "#cf591e",
+    "accent": "#24242c"
+   },
+   {
+    "name": "Oxide Red",
+    "paint": "#a52939",
+    "accent": "#24242c"
+   },
+   {
+    "name": "Lake Blue",
+    "paint": "#2e6598",
+    "accent": "#e1dbbd"
+   },
+   {
+    "name": "Plum",
+    "paint": "#70517d",
+    "accent": "#282433"
+   }
+  ]
+ },
+ {
+  "L": 4.58,
+  "W": 2.02,
+  "H": 1.1,
+  "axles": [
+   {
+    "y": 1.35,
+    "R": 0.33,
+    "x": 0.905,
+    "w": 0.29,
+    "steer": 1,
+    "drive": 0
+   },
+   {
+    "y": -1.35,
+    "R": 0.33,
+    "x": 0.905,
+    "w": 0.29,
+    "steer": 0,
+    "drive": 1
+   }
+  ],
+  "hull": [
+   [
+    -2.29,
+    2.29,
+    0.15,
+    0.7,
+    2.02
+   ],
+   [
+    -1.11,
+    0.69,
+    0.7,
+    1.1,
+    1.49
+   ]
+  ],
+  "mass": 300,
+  "power": 1.97,
+  "vmax": 54,
+  "frontGrip": 3.05,
+  "rearGrip": 2.6,
+  "steeringResponse": 14,
+  "id": "peregrine",
+  "name": "Peregrine S",
+  "cat": "Cars",
+  "variants": [
+   {
+    "name": "Rosso",
+    "paint": "#cb2938",
+    "accent": "#23252d"
+   },
+   {
+    "name": "Solar Yellow",
+    "paint": "#eec042",
+    "accent": "#25263a"
+   },
+   {
+    "name": "Cyan",
+    "paint": "#35a7b9",
+    "accent": "#222634"
+   },
+   {
+    "name": "Silver",
+    "paint": "#c2cad0",
+    "accent": "#a33846"
+   }
+  ]
+ },
+ {
+  "L": 4.48,
+  "W": 1.88,
+  "H": 1.72,
+  "axles": [
+   {
+    "y": 1.335,
+    "R": 0.36,
+    "x": 0.855,
+    "w": 0.25,
+    "steer": 1,
+    "drive": 0
+   },
+   {
+    "y": -1.335,
+    "R": 0.36,
+    "x": 0.855,
+    "w": 0.25,
+    "steer": 0,
+    "drive": 1
+   }
+  ],
+  "hull": [
+   [
+    -2.24,
+    2.24,
+    0.3,
+    0.97,
+    1.88
+   ],
+   [
+    -1.42,
+    0.83,
+    0.97,
+    1.72,
+    1.6
+   ]
+  ],
+  "mass": 355,
+  "power": 1.17,
+  "vmax": 34,
+  "id": "qashqai",
+  "name": "Nissan Qashqai",
+  "cat": "Cars",
+  "variants": [
+   {
+    "name": "Arctic White",
+    "paint": "#ecece8",
+    "accent": "#3b4148"
+   },
+   {
+    "name": "Magnetic Blue",
+    "paint": "#315778",
+    "accent": "#202a34"
+   },
+   {
+    "name": "Sunset Copper",
+    "paint": "#b56140",
+    "accent": "#2b2929"
+   },
+   {
+    "name": "Storm Grey",
+    "paint": "#636c73",
+    "accent": "#252b30"
+   }
+  ]
+ },
+ {
+  "L": 4.9,
+  "W": 1.89,
+  "H": 1.53,
+  "axles": [
+   {
+    "y": 1.5000000000000002,
+    "R": 0.34,
+    "x": 0.875,
+    "w": 0.22,
+    "steer": 1,
+    "drive": 0
+   },
+   {
+    "y": -1.4999999999999998,
+    "R": 0.34,
+    "x": 0.875,
+    "w": 0.22,
+    "steer": 0,
+    "drive": 1
+   }
+  ],
+  "hull": [
+   [
+    -2.45,
+    2.45,
+    0.23,
+    0.83,
+    1.89
+   ],
+   [
+    -2.3274999999999997,
+    1.0779999999999998,
+    0.83,
+    1.53,
+    1.73
+   ]
+  ],
+  "mass": 375,
+  "power": 1.05,
+  "vmax": 36,
+  "id": "v90",
+  "name": "Volvo V90 Estate",
+  "cat": "Cars",
+  "variants": [
+   {
+    "name": "Crystal White",
+    "paint": "#ecebe5",
+    "accent": "#29323a"
+   },
+   {
+    "name": "Denim Blue",
+    "paint": "#405978",
+    "accent": "#252b33"
+   },
+   {
+    "name": "Pine Green",
+    "paint": "#345147",
+    "accent": "#c5c4b9"
+   },
+   {
+    "name": "Osmium Grey",
+    "paint": "#737a81",
+    "accent": "#242b30"
+   }
+  ]
+ },
+ {
+  "L": 4.26,
+  "W": 1.84,
+  "H": 1.77,
+  "axles": [
+   {
+    "y": 1.34,
+    "R": 0.32,
+    "x": 0.8450000000000001,
+    "w": 0.23,
+    "steer": 1,
+    "drive": 0
+   },
+   {
+    "y": -1.34,
+    "R": 0.32,
+    "x": 0.8450000000000001,
+    "w": 0.23,
+    "steer": 0,
+    "drive": 1
+   }
+  ],
+  "hull": [
+   [
+    -2.13,
+    2.13,
+    0.27,
+    0.98,
+    1.84
+   ],
+   [
+    -1.62,
+    1.28,
+    0.98,
+    1.77,
+    1.58
+   ]
+  ],
+  "mass": 345,
+  "power": 0.94,
+  "vmax": 32,
+  "id": "picasso",
+  "name": "Citro\u00ebn Picasso",
+  "cat": "Cars",
+  "variants": [
+   {
+    "name": "Almond Green",
+    "paint": "#9ba88b",
+    "accent": "#ddd5c2"
+   },
+   {
+    "name": "Bordeaux",
+    "paint": "#743c4c",
+    "accent": "#d3c9b8"
+   },
+   {
+    "name": "Sky Blue",
+    "paint": "#92bed0",
+    "accent": "#3d464c"
+   },
+   {
+    "name": "Slate Silver",
+    "paint": "#a8adb0",
+    "accent": "#393f45"
+   }
+  ]
  }
 ]

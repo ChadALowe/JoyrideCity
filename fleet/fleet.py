@@ -1,4 +1,5 @@
-import bpy, bmesh, math, json, sys
+import bpy, bmesh, math, json
+from pathlib import Path
 
 def lin(c): return c/12.92 if c <= 0.04045 else ((c+0.055)/1.055)**2.4
 def hexc(h):
@@ -216,6 +217,237 @@ def b_sports(v):
     s, *_ = car(v, P)
     box(v, -L_ if False else -2.25, -2.0, 0.78, 0.84, 1.2, 'Paint')
     return dict(s, mass=300, power=1.25, vmax=40)
+
+def car_from_sections(v, sections, clearance, cabin, wheelbase, radius, tyre, awd=False):
+    # Cross-sections run from rear to front with chamfered shoulders and sills.
+    verts = []
+    for y, half_width, top in sections:
+        ring = [(0.88, clearance), (1, clearance+0.12), (1, top-0.08), (0.85, top)]
+        verts.extend((x*half_width, y, z) for x, z in ring)
+        verts.extend((-x*half_width, y, z) for x, z in reversed(ring))
+    last = len(verts)-8
+    faces = [tuple(reversed(range(8))), tuple(range(last, last+8))]
+    for start in range(0, last, 8):
+        for i in range(8):
+            a, b = start+i, start+(i+1)%8
+            faces.append((a, b, b+8, a+8))
+    mk(v, verts, faces, 'Paint')
+
+    ywb, ywt, yrt, yrb, deck, height, cabin_width = cabin
+    greenhouse(v, ywb, ywt, yrt, yrb, deck, deck, height, cabin_width)
+    width = 2*max(section[1] for section in sections)
+    rear, front = sections[0][0], sections[-1][0]
+    axles = [axle(wheelbase/2, radius, width, tyre, steer=1, drive=int(awd)),
+             axle(-wheelbase/2, radius, width, tyre, drive=1)]
+    arches(v, axles, width)
+    for side in (-1, 1):
+        box(v, ywb-0.22, ywb-0.07, deck+0.045, deck+0.14, 0.22, 'Trim', x=side*(cabin_width/2+0.06))
+    box(v, front-0.015, front+0.045, clearance+0.08, clearance+0.19, 0.34, 'White')
+    box(v, rear-0.045, rear+0.015, clearance+0.09, clearance+0.20, 0.34, 'Yellow')
+    return dict(L=front-rear, W=width, H=height, axles=axles,
+                hull=[[rear, front, clearance, deck, width],
+                      [yrb, ywb, deck, height, cabin_width]])
+
+def b_kestrel(v):
+    # Low wedge, raised pop-up lamps and a broad rear light bar.
+    sections = [(-2.14, 0.75, 0.68), (-1.39, 0.87, 0.76), (-1.05, 0.84, 0.76),
+                (0.61, 0.83, 0.76), (1.28, 0.87, 0.64), (2.14, 0.73, 0.48)]
+    spec = car_from_sections(v, sections, 0.17, (0.60, 0.03, -0.47, -1.35, 0.76, 1.15, 1.43),
+                       2.57, 0.30, 0.235)
+    box(v, 2.03, 2.16, 0.20, 0.255, 1.42, 'Accent')
+    box(v, 2.10, 2.15, 0.27, 0.36, 0.93, 'Trim')
+    for side in (-1, 1):
+        x = side*0.53
+        prof(v, [(1.50, 0.57), (1.89, 0.49), (1.89, 0.69), (1.77, 0.70)],
+             x-0.145, x+0.145, 'Paint')
+        box(v, 1.89, 1.914, 0.564, 0.668, 0.244, 'Head', x=x)
+    box(v, -2.16, -2.12, 0.46, 0.63, 1.27, 'Trim')
+    for side in (-1, 1):
+        box(v, -2.179, -2.15, 0.49, 0.60, 0.52, 'Tail', x=side*0.35)
+    box(v, -2.16, -1.94, 0.69, 0.75, 1.42, 'Accent')
+    return dict(spec, mass=275, power=1.36, vmax=42)
+
+def b_tsukimi(v):
+    # Rounded fastback with large rear haunches and a pedestal wing.
+    sections = [(-2.23, 0.78, 0.69), (-1.76, 0.95, 0.77), (-1.25, 0.96, 0.81),
+                (-0.68, 0.91, 0.81), (0.62, 0.86, 0.81), (1.32, 0.94, 0.71),
+                (1.87, 0.88, 0.63), (2.23, 0.73, 0.52)]
+    spec = car_from_sections(v, sections, 0.18, (0.61, 0.01, -0.60, -1.42, 0.81, 1.23, 1.50),
+                       2.66, 0.32, 0.28)
+    box(v, 2.16, 2.245, 0.28, 0.42, 0.92, 'Trim')
+    for side in (-1, 1):
+        x = side*0.57
+        prof(v, [(1.76, 0.625), (2.235, 0.49), (2.24, 0.55), (1.91, 0.661)],
+             x-0.15, x+0.15, 'Head')
+        box(v, -2.08, -1.88, 0.70, 0.97, 0.085, 'Paint', x=x)
+        box(v, -2.245, -2.219, 0.44, 0.63, 0.45, 'Trim', x=side*0.48)
+        for offset in (-0.10, 0.10):
+            cyl(v, (side*0.48+offset, -2.253, 0.535), 0.071, 0.035, 'Tail', 'y', 10)
+    box(v, -2.20, -1.82, 0.96, 1.04, 1.66, 'Accent')
+    return dict(spec, mass=335, power=1.70, vmax=49)
+
+def b_aokaze(v):
+    # Squared-off all-wheel-drive coupe with a vented bonnet.
+    sections = [(-2.25, 0.83, 0.77), (-1.39, 0.92, 0.84), (-1.05, 0.90, 0.85),
+                (0.76, 0.88, 0.85), (1.38, 0.91, 0.78), (2.25, 0.83, 0.68)]
+    spec = car_from_sections(v, sections, 0.21, (0.75, 0.18, -0.74, -1.37, 0.85, 1.36, 1.57),
+                       2.76, 0.33, 0.26, awd=True)
+    box(v, 2.235, 2.265, 0.49, 0.629, 1.48, 'Trim')
+    box(v, 2.20, 2.29, 0.21, 0.265, 1.58, 'Accent')
+    box(v, 2.235, 2.27, 0.34, 0.468, 0.84, 'Trim')
+    for side in (-1, 1):
+        x = side*0.57
+        box(v, 2.26, 2.283, 0.515, 0.615, 0.31, 'Head', x=x)
+        box(v, 2.26, 2.283, 0.52, 0.61, 0.075, 'Amber', x=side*0.755)
+        for y in (1.00, 1.14, 1.28):
+            z = 0.85-(y-0.76)*(0.07/0.62)
+            prof(v, [(y, z-0.03), (y+0.08, z-0.03), (y+0.08, z+0.005), (y, z+0.014)],
+                 side*0.31-0.13, side*0.31+0.13, 'Trim')
+        box(v, -2.272, -2.238, 0.54, 0.69, 0.48, 'Tail', x=x)
+        box(v, -2.287, -2.26, 0.55, 0.60, 0.12, 'White', x=side*0.43)
+    box(v, -2.20, -1.93, 0.77, 0.85, 1.54, 'Accent')
+    return dict(spec, mass=360, power=1.52, vmax=45)
+
+def b_fellrunner(v):
+    sections = [(-2.02, 0.83, 0.99), (-1.31, 0.92, 1.04), (-0.85, 0.87, 1.04),
+                (0.91, 0.86, 1.04), (1.28, 0.91, 0.96), (2.02, 0.77, 0.79)]
+    spec = car_from_sections(v, sections, 0.35, (0.90, 0.28, -1.44, -1.93, 1.02, 1.61, 1.52),
+                             2.59, 0.37, 0.26, awd=True)
+    box(v, 1.99, 2.07, 0.40, 0.63, 1.50, 'Trim')
+    box(v, 2.04, 2.08, 0.64, 0.76, 1.41, 'Trim')
+    for side in (-1, 1):
+        box(v, 2.075, 2.102, 0.65, 0.75, 0.32, 'Head', x=side*0.51)
+        cyl(v, (side*0.25, 2.11, 0.75), 0.11, 0.11, 'Trim', 'y')
+        cyl(v, (side*0.25, 2.17, 0.75), 0.085, 0.025, 'Head', 'y')
+        box(v, -2.06, -2.007, 0.70, 0.94, 0.21, 'Tail', x=side*0.66)
+        for y in (-1.31, 1.28):
+            box(v, y-0.40, y-0.34, 0.23, 0.55, 0.24, 'Accent', x=side*0.81)
+        box(v, -0.82, 0.81, 0.45, 0.55, 0.045, 'Accent', x=side*0.862)
+    box(v, -2.02, -1.52, 1.52, 1.60, 1.58, 'Accent')
+    box(v, -0.51, -0.12, 1.605, 1.68, 0.39, 'Accent')
+    return dict(spec, H=1.68, mass=310, power=1.45, vmax=39, suspensionTravel=0.48, steeringResponse=13)
+
+def b_komame(v):
+    # Cab-forward kei truck with a shallow, open load bed.
+    length, width, height = 3.30, 1.43, 1.76
+    rear, front, cab_back = -length/2, length/2, 0.24
+    box(v, rear, cab_back, 0.24, 0.52, width, 'Paint')
+    box(v, rear+0.07, cab_back, 0.52, 0.57, width-0.15, 'Trim')
+    for side in (-1, 1):
+        box(v, rear, cab_back, 0.52, 0.82, 0.075, 'Paint', x=side*(width/2-0.038))
+        box(v, rear-0.033, rear+0.02, 0.35, 0.47, 0.20, 'Tail', x=side*0.52)
+    box(v, rear, rear+0.09, 0.52, 0.82, width, 'Paint')
+    box(v, rear-0.052, rear+0.012, 0.34, 0.47, 0.33, 'Yellow')
+    for x in (-0.43, -0.22, 0, 0.22, 0.43):
+        box(v, rear+0.12, cab_back-0.02, 0.56, 0.58, 0.045, 'Grey', x=x)
+
+    prof(v, [(cab_back, 0.22), (front, 0.22), (front, 1.17),
+             (front-0.21, height), (cab_back, height)], -width/2, width/2, 'Paint')
+    windshield = ((front, 1.17), (front-0.21, height))
+    lower, upper = 1.23, 1.65
+    prof(v, [(sl(windshield, lower), lower), (sl(windshield, upper), upper),
+             (sl(windshield, upper)+0.016, upper), (sl(windshield, lower)+0.016, lower)],
+         -0.56, 0.56, 'Glass')
+    prof(v, [(0.36, lower), (1.48, lower), (1.34, upper), (0.36, upper)],
+         -width/2-0.012, width/2+0.012, 'Glass')
+    box(v, cab_back-0.02, cab_back+0.01, 1.26, 1.62, 0.75, 'Glass')
+    box(v, front-0.06, front+0.06, 0.27, 0.42, width+0.04, 'Accent')
+    box(v, front-0.02, front+0.03, 0.57, 0.72, 0.66, 'Trim')
+    box(v, front+0.06, front+0.082, 0.29, 0.40, 0.33, 'White')
+    for side in (-1, 1):
+        box(v, front-0.015, front+0.035, 0.74, 0.91, 0.24, 'Head', x=side*0.51)
+        box(v, front-0.015, front+0.035, 0.66, 0.73, 0.20, 'Amber', x=side*0.51)
+        box(v, 1.22, 1.38, 1.30, 1.43, 0.16, 'Trim', x=side*(width/2+0.06))
+    axles = [axle(1.04, 0.245, width, 0.15, steer=1), axle(-0.88, 0.245, width, 0.15, drive=1)]
+    arches(v, axles, width)
+    return dict(L=length, W=width, H=height, axles=axles, mass=215, power=0.59, vmax=22,
+                hull=[[rear, cab_back, 0.24, 0.82, width], [cab_back, front, 0.22, height, width]])
+
+def b_ironwood(v):
+    sections = [(-2.47, 0.91, 0.77), (-1.55, 0.99, 0.87), (-1.18, 0.96, 0.86),
+                (0.50, 0.92, 0.86), (1.53, 0.97, 0.84), (2.47, 0.89, 0.74)]
+    spec = car_from_sections(v, sections, 0.23, (0.49, -0.13, -0.70, -1.52, 0.86, 1.30, 1.60),
+                             2.95, 0.34, 0.28)
+    box(v, 2.455, 2.501, 0.39, 0.46, 1.78, 'Chrome')
+    box(v, 2.458, 2.501, 0.51, 0.70, 1.64, 'Trim')
+    box(v, -2.502, -2.455, 0.38, 0.45, 1.79, 'Chrome')
+    box(v, -2.495, -2.456, 0.54, 0.72, 1.55, 'Trim')
+    prof(v, [(0.83, 0.84), (1.76, 0.81), (1.76, 0.99), (1.36, 1.01)],
+         -0.26, 0.26, 'Accent')
+    box(v, 1.755, 1.78, 0.862, 0.954, 0.44, 'Trim')
+    for side in (-1, 1):
+        for offset in (-0.107, 0.107):
+            cyl(v, (side*0.58+offset, 2.504, 0.606), 0.075, 0.04, 'Head', 'y')
+        box(v, -2.523, -2.487, 0.56, 0.69, 0.49, 'Tail', x=side*0.48)
+        cyl(v, (side*0.70, -2.495, 0.28), 0.057, 0.10, 'Chrome', 'y')
+    return dict(spec, mass=405, power=1.84, vmax=46, rearGrip=1.65, engine='v8')
+
+def b_peregrine(v):
+    sections = [(-2.29, 0.87, 0.65), (-1.78, 0.99, 0.73), (-1.17, 1.01, 0.79),
+                (-0.57, 0.92, 0.75), (0.72, 0.91, 0.70), (1.36, 0.99, 0.63),
+                (1.84, 0.89, 0.52), (2.29, 0.71, 0.40)]
+    spec = car_from_sections(v, sections, 0.15, (0.69, 0.02, -0.61, -1.11, 0.70, 1.10, 1.49),
+                             2.70, 0.33, 0.29)
+    box(v, 2.15, 2.31, 0.18, 0.23, 1.41, 'Trim')
+    box(v, -2.31, -2.12, 0.16, 0.31, 1.40, 'Trim')
+    box(v, -2.29, -2.17, 0.64, 0.72, 1.60, 'Accent')
+    for side in (-1, 1):
+        x = side*0.57
+        prof(v, [(1.48, 0.60), (2.03, 0.45), (2.04, 0.49), (1.51, 0.622)],
+             x-0.15, x+0.15, 'Head')
+        intake = [(-1.06, 0.38), (-0.52, 0.39), (-0.93, 0.66), (-1.12, 0.66)]
+        prof(v, intake, min(side*0.88, side*1.013), max(side*0.88, side*1.013), 'Trim')
+        box(v, -2.318, -2.278, 0.52, 0.59, 0.52, 'Tail', x=side*0.58)
+        box(v, -1.24, -0.37, 0.25, 0.32, 0.11, 'Accent', x=side*0.93)
+    # Louvres over the engine behind the cockpit.
+    for y in (-1.68, -1.54, -1.40, -1.26):
+        z = 0.73 + (y+1.78)*(0.06/0.61)
+        box(v, y, y+0.07, z, z+0.029, 0.94, 'Trim')
+    return dict(spec, mass=300, power=1.97, vmax=54, frontGrip=3.05, rearGrip=2.60, steeringResponse=14)
+
+def b_qashqai(v):
+    # Tall compact crossover with a steep hatch and roof rails.
+    sections = [(-2.24, 0.79, 0.72), (-1.72, 0.89, 0.90), (-1.08, 0.94, 0.97),
+                (1.10, 0.93, 0.98), (1.72, 0.91, 0.91), (2.24, 0.77, 0.72)]
+    spec = car_from_sections(v, sections, 0.30, (0.83, 0.47, -0.82, -1.42, 0.97, 1.72, 1.60),
+                             2.67, 0.36, 0.25)
+    for side in (-1, 1):
+        box(v, -1.12, 0.68, 1.75, 1.80, 0.07, 'Trim', x=side*0.70)
+        box(v, -1.91, -1.85, 0.57, 0.83, 0.13, 'Tail', x=side*0.69)
+        box(v, 1.73, 1.79, 0.58, 0.82, 0.21, 'Head', x=side*0.61)
+        box(v, 1.91, 2.16, 0.34, 0.45, 0.14, 'Trim', x=side*0.66)
+    box(v, 2.16, 2.27, 0.36, 0.46, 1.10, 'Trim')
+    box(v, -2.27, -2.20, 0.51, 0.72, 1.24, 'Accent')
+    return dict(spec, mass=355, power=1.17, vmax=34)
+
+def b_v90(v):
+    # Long-roof estate with a low glasshouse and tall rear lamps.
+    P = dict(L=4.9, W=1.89, R=0.34, c=0.23, zf=0.61, zb=0.83, zk=0.84, H=1.53,
+             wb=0.28, at=0.42, re=0.9, rb=0.975, wbase=3.0, of=0.95, nose=0.32, pil=0.08)
+    spec, ywb, ywt, yrt, yrb, glass_width = car(v, P)
+    for side in (-1, 1):
+        box(v, yrt-0.04, ywt+0.04, 1.55, 1.60, 0.055, 'Trim', x=side*(glass_width/2-0.09))
+        box(v, -2.43, -2.38, 0.47, 0.82, 0.19, 'Tail', x=side*0.68)
+        box(v, 2.43, 2.51, 0.50, 0.76, 0.24, 'Head', x=side*0.61)
+        box(v, 2.39, 2.48, 0.28, 0.39, 0.17, 'Trim', x=side*0.67)
+    box(v, 2.37, 2.45, 0.32, 0.39, 1.05, 'Trim')
+    box(v, -2.48, -2.41, 0.40, 0.55, 1.34, 'Trim')
+    return dict(spec, mass=375, power=1.05, vmax=36)
+
+def b_picasso(v):
+    # One-box family MPV with a wide windscreen and a tall, airy cabin.
+    sections = [(-2.13, 0.78, 0.76), (-1.75, 0.89, 0.91), (-1.05, 0.92, 0.97),
+                (1.08, 0.90, 0.99), (1.64, 0.91, 0.94), (2.13, 0.79, 0.75)]
+    spec = car_from_sections(v, sections, 0.27, (1.28, 0.91, -0.91, -1.62, 0.98, 1.77, 1.58),
+                             2.68, 0.32, 0.23)
+    for side in (-1, 1):
+        box(v, -1.02, -0.93, 1.79, 1.83, 0.08, 'Trim', x=side*0.70)
+        box(v, -2.06, -2.00, 0.50, 0.79, 0.17, 'Tail', x=side*0.66)
+        box(v, 1.86, 1.91, 0.57, 0.79, 0.22, 'Head', x=side*0.59)
+        box(v, 1.88, 2.08, 0.36, 0.44, 0.12, 'Trim', x=side*0.69)
+    box(v, 2.06, 2.15, 0.39, 0.45, 1.02, 'Trim')
+    box(v, -2.16, -2.09, 0.40, 0.61, 1.34, 'Accent')
+    return dict(spec, mass=345, power=0.94, vmax=32)
 
 def b_4x4(v):
     P = dict(L=4.0, W=1.8, R=0.42, c=0.46, zf=1.0, zb=1.2, zk=1.2, H=2.0, wb=0.27, at=0.31, re=0.96, rb=0.985, wbase=2.4, of=0.75, nose=0.15, w=0.3, pil=0.06)
@@ -510,6 +742,36 @@ FLEET = [
  ('tractor', 'Farm Tractor', 'Farm & Bus', b_tractor, [('Green', '#2f8f3a', '#f2c500'), ('Red', '#c8102e', '#1b1c20'), ('Blue', '#2457a6', '#f2f2f0'), ('Orange', '#e8710a', '#1b1c20')]),
  ('bus', 'Double-Decker Bus', 'Farm & Bus', b_bus, [('London Red', '#d4121a', '#f2f2f0'), ('Country Green', '#2f7d3a', '#f0e6b8'), ('Seaside Blue', '#2a6bc8', '#f2f2f0'), ('Heritage Cream', '#efe3b4', '#c8102e')]),
  ('boxlorry', 'Delivery Lorry', 'Trucks', b_box, [('White', '#eeeeea', '#c8102e'), ('Blue', '#2457a6', '#f2f2f0'), ('Green', '#2e7d32', '#f2f2f0'), ('Red', '#c8102e', '#f2f2f0')]),
+ ('kestrel', 'Kestrel RS', 'Imports', b_kestrel, [
+     ('Jade', '#28a888', '#212e3b'), ('Chalk White', '#f1eee6', '#a92c45'),
+     ('Sunset Coral', '#ef6545', '#52323c'), ('Deep Violet', '#6551a6', '#d7a345')]),
+ ('tsukimi', 'Tsukimi GT', 'Imports', b_tsukimi, [
+     ('Mango Pearl', '#f4a23e', '#253043'), ('Wine Red', '#9e294c', '#301e30'),
+     ('Glacier Blue', '#85c5d6', '#2b4c72'), ('Carbon', '#33383e', '#b64539')]),
+ ('aokaze', 'Aokaze R', 'Imports', b_aokaze, [
+     ('Cobalt Blue', '#3663d8', '#2a303c'), ('Gunmetal', '#656a76', '#b8c2cb'),
+     ('Pearl White', '#ebedeb', '#416cc0'), ('Bronze', '#9e7047', '#2c2d34')]),
+ ('fellrunner', 'Fellrunner Rally', 'Cars', b_fellrunner, [
+     ('Forest Stage', '#287a54', '#f4dc83'), ('Snow Stage', '#ecefea', '#2f62c4'),
+     ('Gravel Stage', '#e37b32', '#252d3b'), ('Night Stage', '#454d69', '#f0f0ef')]),
+ ('komame', 'Komame Kei Pickup', 'Trucks', b_komame, [
+     ('Mint', '#8bc5a5', '#32474f'), ('Cream', '#e9d7ad', '#636c70'),
+     ('Harbour Blue', '#4e8eb6', '#e5e0ca'), ('Persimmon', '#cc694a', '#28303f')]),
+ ('ironwood', 'Ironwood V8', 'Cars', b_ironwood, [
+     ('Burnt Orange', '#cf591e', '#24242c'), ('Oxide Red', '#a52939', '#24242c'),
+     ('Lake Blue', '#2e6598', '#e1dbbd'), ('Plum', '#70517d', '#282433')]),
+ ('peregrine', 'Peregrine S', 'Cars', b_peregrine, [
+     ('Rosso', '#cb2938', '#23252d'), ('Solar Yellow', '#eec042', '#25263a'),
+     ('Cyan', '#35a7b9', '#222634'), ('Silver', '#c2cad0', '#a33846')]),
+ ('qashqai', 'Nissan Qashqai', 'Cars', b_qashqai, [
+     ('Arctic White', '#ecece8', '#3b4148'), ('Magnetic Blue', '#315778', '#202a34'),
+     ('Sunset Copper', '#b56140', '#2b2929'), ('Storm Grey', '#636c73', '#252b30')]),
+ ('v90', 'Volvo V90 Estate', 'Cars', b_v90, [
+     ('Crystal White', '#ecebe5', '#29323a'), ('Denim Blue', '#405978', '#252b33'),
+     ('Pine Green', '#345147', '#c5c4b9'), ('Osmium Grey', '#737a81', '#242b30')]),
+ ('picasso', 'Citroën Picasso', 'Cars', b_picasso, [
+     ('Almond Green', '#9ba88b', '#ddd5c2'), ('Bordeaux', '#743c4c', '#d3c9b8'),
+     ('Sky Blue', '#92bed0', '#3d464c'), ('Slate Silver', '#a8adb0', '#393f45')]),
 ]
 
 out = []
@@ -520,6 +782,8 @@ for id, name, cat, fn, variants in FLEET:
     spec.update(id=id, name=name, cat=cat, variants=[dict(name=n, paint=p, accent=a) for n, p, a in variants])
     out.append(spec)
 
-json.dump(out, open('/home/claude/fleet/fleet.json', 'w'), indent=1)
-bpy.ops.export_scene.gltf(filepath='/home/claude/fleet/fleet.glb', export_format='GLB', export_apply=True)
+output_dir = Path(__file__).resolve().parent
+with (output_dir / 'fleet.json').open('w', encoding='utf-8') as output:
+    json.dump(out, output, indent=1)
+bpy.ops.export_scene.gltf(filepath=str(output_dir / 'fleet.glb'), export_format='GLB', export_apply=True)
 print('EXPORTED', len(out), 'types', sum(len(s['variants']) for s in out), 'vehicles')
