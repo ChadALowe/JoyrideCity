@@ -620,7 +620,7 @@ function buildDepot(){
   }
 }
 let prng = 99; const rr = () => { prng = (prng*1664525 + 1013904223) >>> 0; return prng/4294967296; };
-const SMALL = FLEET.map((f,t) => ['mini','hatch','saloon','estate','taxi','transit','fourby','pickup','milk','post','sports','camper'].includes(f.id) ? t : -1).filter(t => t >= 0);
+const SMALL = FLEET.map((f,t) => ['mini','hatch','saloon','estate','taxi','transit','fourby','pickup','milk','post','sports','camper','fellrunner','komame'].includes(f.id) ? t : -1).filter(t => t >= 0);
 function buildParked(){
   for (const p of Lo.parked){ const t = SMALL[Math.floor(rr()*SMALL.length)]; addParked(t*4 + Math.floor(rr()*4), p.x, p.z, p.hd); }
   for (const b of Lo.bays) if (rr() < 0.55){ const t = SMALL[Math.floor(rr()*SMALL.length)]; addParked(t*4 + Math.floor(rr()*4), b.x, b.z, rr() < 0.5 ? 0 : Math.PI); }
@@ -745,9 +745,12 @@ function updateAudio(speed, throttle, slip, dt, spec, horn){
   const gear = Math.abs(speed) / spec.vmax, heavy = Math.min(1, spec.mass/1500);
   const target = 0.18 + (gear*4 % 1)*0.55 + Math.min(1, gear)*0.35 + (throttle ? 0.12 : 0);
   audio.rpm += (target - audio.rpm) * Math.min(1, dt*6);
-  const f = (38 + audio.rpm*120) * (1 - 0.38*heavy);
-  audio.o1.frequency.setTargetAtTime(f, t, 0.03); audio.o2.frequency.setTargetAtTime(f*1.51, t, 0.03);
-  audio.lp.frequency.setTargetAtTime(300 + audio.rpm*900 + (throttle?400:0), t, 0.05);
+  const v8 = spec.engine === 'v8';
+  const f = (38 + audio.rpm*120) * (1 - 0.38*heavy) * (v8 ? 0.78 : 1);
+  audio.o1.frequency.setTargetAtTime(f, t, 0.03);
+  audio.o2.frequency.setTargetAtTime(f * (v8 ? 0.5 : 1.51), t, 0.03);
+  const cutoff = 300 + audio.rpm*900 + (throttle ? 400 : 0);
+  audio.lp.frequency.setTargetAtTime(cutoff * (v8 ? 0.72 : 1), t, 0.05);
   audio.gain.gain.setTargetAtTime(soundOn ? 0.05 + (throttle?0.04:0) : 0, t, 0.05);
   audio.sg.gain.setTargetAtTime(soundOn ? Math.min(0.12, slip*0.15) : 0, t, 0.05);
   const siren = spec.cat === 'Emergency';

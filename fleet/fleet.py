@@ -218,7 +218,7 @@ def b_sports(v):
     box(v, -L_ if False else -2.25, -2.0, 0.78, 0.84, 1.2, 'Paint')
     return dict(s, mass=300, power=1.25, vmax=40)
 
-def import_body(v, sections, clearance, cabin, wheelbase, radius, tyre, awd=False):
+def car_from_sections(v, sections, clearance, cabin, wheelbase, radius, tyre, awd=False):
     # Cross-sections run from rear to front with chamfered shoulders and sills.
     verts = []
     for y, half_width, top in sections:
@@ -252,7 +252,7 @@ def b_kestrel(v):
     # Low wedge, raised pop-up lamps and a broad rear light bar.
     sections = [(-2.14, 0.75, 0.68), (-1.39, 0.87, 0.76), (-1.05, 0.84, 0.76),
                 (0.61, 0.83, 0.76), (1.28, 0.87, 0.64), (2.14, 0.73, 0.48)]
-    spec = import_body(v, sections, 0.17, (0.60, 0.03, -0.47, -1.35, 0.76, 1.15, 1.43),
+    spec = car_from_sections(v, sections, 0.17, (0.60, 0.03, -0.47, -1.35, 0.76, 1.15, 1.43),
                        2.57, 0.30, 0.235)
     box(v, 2.03, 2.16, 0.20, 0.255, 1.42, 'Accent')
     box(v, 2.10, 2.15, 0.27, 0.36, 0.93, 'Trim')
@@ -272,7 +272,7 @@ def b_tsukimi(v):
     sections = [(-2.23, 0.78, 0.69), (-1.76, 0.95, 0.77), (-1.25, 0.96, 0.81),
                 (-0.68, 0.91, 0.81), (0.62, 0.86, 0.81), (1.32, 0.94, 0.71),
                 (1.87, 0.88, 0.63), (2.23, 0.73, 0.52)]
-    spec = import_body(v, sections, 0.18, (0.61, 0.01, -0.60, -1.42, 0.81, 1.23, 1.50),
+    spec = car_from_sections(v, sections, 0.18, (0.61, 0.01, -0.60, -1.42, 0.81, 1.23, 1.50),
                        2.66, 0.32, 0.28)
     box(v, 2.16, 2.245, 0.28, 0.42, 0.92, 'Trim')
     for side in (-1, 1):
@@ -290,7 +290,7 @@ def b_aokaze(v):
     # Squared-off all-wheel-drive coupe with a vented bonnet.
     sections = [(-2.25, 0.83, 0.77), (-1.39, 0.92, 0.84), (-1.05, 0.90, 0.85),
                 (0.76, 0.88, 0.85), (1.38, 0.91, 0.78), (2.25, 0.83, 0.68)]
-    spec = import_body(v, sections, 0.21, (0.75, 0.18, -0.74, -1.37, 0.85, 1.36, 1.57),
+    spec = car_from_sections(v, sections, 0.21, (0.75, 0.18, -0.74, -1.37, 0.85, 1.36, 1.57),
                        2.76, 0.33, 0.26, awd=True)
     box(v, 2.235, 2.265, 0.49, 0.629, 1.48, 'Trim')
     box(v, 2.20, 2.29, 0.21, 0.265, 1.58, 'Accent')
@@ -307,6 +307,103 @@ def b_aokaze(v):
         box(v, -2.287, -2.26, 0.55, 0.60, 0.12, 'White', x=side*0.43)
     box(v, -2.20, -1.93, 0.77, 0.85, 1.54, 'Accent')
     return dict(spec, mass=360, power=1.52, vmax=45)
+
+def b_fellrunner(v):
+    sections = [(-2.02, 0.83, 0.99), (-1.31, 0.92, 1.04), (-0.85, 0.87, 1.04),
+                (0.91, 0.86, 1.04), (1.28, 0.91, 0.96), (2.02, 0.77, 0.79)]
+    spec = car_from_sections(v, sections, 0.35, (0.90, 0.28, -1.44, -1.93, 1.02, 1.61, 1.52),
+                             2.59, 0.37, 0.26, awd=True)
+    box(v, 1.99, 2.07, 0.40, 0.63, 1.50, 'Trim')
+    box(v, 2.04, 2.08, 0.64, 0.76, 1.41, 'Trim')
+    for side in (-1, 1):
+        box(v, 2.075, 2.102, 0.65, 0.75, 0.32, 'Head', x=side*0.51)
+        cyl(v, (side*0.25, 2.11, 0.75), 0.11, 0.11, 'Trim', 'y')
+        cyl(v, (side*0.25, 2.17, 0.75), 0.085, 0.025, 'Head', 'y')
+        box(v, -2.06, -2.007, 0.70, 0.94, 0.21, 'Tail', x=side*0.66)
+        for y in (-1.31, 1.28):
+            box(v, y-0.40, y-0.34, 0.23, 0.55, 0.24, 'Accent', x=side*0.81)
+        box(v, -0.82, 0.81, 0.45, 0.55, 0.045, 'Accent', x=side*0.862)
+    box(v, -2.02, -1.52, 1.52, 1.60, 1.58, 'Accent')
+    box(v, -0.51, -0.12, 1.605, 1.68, 0.39, 'Accent')
+    return dict(spec, H=1.68, mass=310, power=1.45, vmax=39, suspensionTravel=0.48, steeringResponse=13)
+
+def b_komame(v):
+    # Cab-forward kei truck with a shallow, open load bed.
+    length, width, height = 3.30, 1.43, 1.76
+    rear, front, cab_back = -length/2, length/2, 0.24
+    box(v, rear, cab_back, 0.24, 0.52, width, 'Paint')
+    box(v, rear+0.07, cab_back, 0.52, 0.57, width-0.15, 'Trim')
+    for side in (-1, 1):
+        box(v, rear, cab_back, 0.52, 0.82, 0.075, 'Paint', x=side*(width/2-0.038))
+        box(v, rear-0.033, rear+0.02, 0.35, 0.47, 0.20, 'Tail', x=side*0.52)
+    box(v, rear, rear+0.09, 0.52, 0.82, width, 'Paint')
+    box(v, rear-0.052, rear+0.012, 0.34, 0.47, 0.33, 'Yellow')
+    for x in (-0.43, -0.22, 0, 0.22, 0.43):
+        box(v, rear+0.12, cab_back-0.02, 0.56, 0.58, 0.045, 'Grey', x=x)
+
+    prof(v, [(cab_back, 0.22), (front, 0.22), (front, 1.17),
+             (front-0.21, height), (cab_back, height)], -width/2, width/2, 'Paint')
+    windshield = ((front, 1.17), (front-0.21, height))
+    lower, upper = 1.23, 1.65
+    prof(v, [(sl(windshield, lower), lower), (sl(windshield, upper), upper),
+             (sl(windshield, upper)+0.016, upper), (sl(windshield, lower)+0.016, lower)],
+         -0.56, 0.56, 'Glass')
+    prof(v, [(0.36, lower), (1.48, lower), (1.34, upper), (0.36, upper)],
+         -width/2-0.012, width/2+0.012, 'Glass')
+    box(v, cab_back-0.02, cab_back+0.01, 1.26, 1.62, 0.75, 'Glass')
+    box(v, front-0.06, front+0.06, 0.27, 0.42, width+0.04, 'Accent')
+    box(v, front-0.02, front+0.03, 0.57, 0.72, 0.66, 'Trim')
+    box(v, front+0.06, front+0.082, 0.29, 0.40, 0.33, 'White')
+    for side in (-1, 1):
+        box(v, front-0.015, front+0.035, 0.74, 0.91, 0.24, 'Head', x=side*0.51)
+        box(v, front-0.015, front+0.035, 0.66, 0.73, 0.20, 'Amber', x=side*0.51)
+        box(v, 1.22, 1.38, 1.30, 1.43, 0.16, 'Trim', x=side*(width/2+0.06))
+    axles = [axle(1.04, 0.245, width, 0.15, steer=1), axle(-0.88, 0.245, width, 0.15, drive=1)]
+    arches(v, axles, width)
+    return dict(L=length, W=width, H=height, axles=axles, mass=215, power=0.59, vmax=22,
+                hull=[[rear, cab_back, 0.24, 0.82, width], [cab_back, front, 0.22, height, width]])
+
+def b_ironwood(v):
+    sections = [(-2.47, 0.91, 0.77), (-1.55, 0.99, 0.87), (-1.18, 0.96, 0.86),
+                (0.50, 0.92, 0.86), (1.53, 0.97, 0.84), (2.47, 0.89, 0.74)]
+    spec = car_from_sections(v, sections, 0.23, (0.49, -0.13, -0.70, -1.52, 0.86, 1.30, 1.60),
+                             2.95, 0.34, 0.28)
+    box(v, 2.455, 2.501, 0.39, 0.46, 1.78, 'Chrome')
+    box(v, 2.458, 2.501, 0.51, 0.70, 1.64, 'Trim')
+    box(v, -2.502, -2.455, 0.38, 0.45, 1.79, 'Chrome')
+    box(v, -2.495, -2.456, 0.54, 0.72, 1.55, 'Trim')
+    prof(v, [(0.83, 0.84), (1.76, 0.81), (1.76, 0.99), (1.36, 1.01)],
+         -0.26, 0.26, 'Accent')
+    box(v, 1.755, 1.78, 0.862, 0.954, 0.44, 'Trim')
+    for side in (-1, 1):
+        for offset in (-0.107, 0.107):
+            cyl(v, (side*0.58+offset, 2.504, 0.606), 0.075, 0.04, 'Head', 'y')
+        box(v, -2.523, -2.487, 0.56, 0.69, 0.49, 'Tail', x=side*0.48)
+        cyl(v, (side*0.70, -2.495, 0.28), 0.057, 0.10, 'Chrome', 'y')
+    return dict(spec, mass=405, power=1.84, vmax=46, rearGrip=1.65, engine='v8')
+
+def b_peregrine(v):
+    sections = [(-2.29, 0.87, 0.65), (-1.78, 0.99, 0.73), (-1.17, 1.01, 0.79),
+                (-0.57, 0.92, 0.75), (0.72, 0.91, 0.70), (1.36, 0.99, 0.63),
+                (1.84, 0.89, 0.52), (2.29, 0.71, 0.40)]
+    spec = car_from_sections(v, sections, 0.15, (0.69, 0.02, -0.61, -1.11, 0.70, 1.10, 1.49),
+                             2.70, 0.33, 0.29)
+    box(v, 2.15, 2.31, 0.18, 0.23, 1.41, 'Trim')
+    box(v, -2.31, -2.12, 0.16, 0.31, 1.40, 'Trim')
+    box(v, -2.29, -2.17, 0.64, 0.72, 1.60, 'Accent')
+    for side in (-1, 1):
+        x = side*0.57
+        prof(v, [(1.48, 0.60), (2.03, 0.45), (2.04, 0.49), (1.51, 0.622)],
+             x-0.15, x+0.15, 'Head')
+        intake = [(-1.06, 0.38), (-0.52, 0.39), (-0.93, 0.66), (-1.12, 0.66)]
+        prof(v, intake, min(side*0.88, side*1.013), max(side*0.88, side*1.013), 'Trim')
+        box(v, -2.318, -2.278, 0.52, 0.59, 0.52, 'Tail', x=side*0.58)
+        box(v, -1.24, -0.37, 0.25, 0.32, 0.11, 'Accent', x=side*0.93)
+    # Louvres over the engine behind the cockpit.
+    for y in (-1.68, -1.54, -1.40, -1.26):
+        z = 0.73 + (y+1.78)*(0.06/0.61)
+        box(v, y, y+0.07, z, z+0.029, 0.94, 'Trim')
+    return dict(spec, mass=300, power=1.97, vmax=54, frontGrip=3.05, rearGrip=2.60, steeringResponse=14)
 
 def b_4x4(v):
     P = dict(L=4.0, W=1.8, R=0.42, c=0.46, zf=1.0, zb=1.2, zk=1.2, H=2.0, wb=0.27, at=0.31, re=0.96, rb=0.985, wbase=2.4, of=0.75, nose=0.15, w=0.3, pil=0.06)
@@ -610,6 +707,18 @@ FLEET = [
  ('aokaze', 'Aokaze R', 'Imports', b_aokaze, [
      ('Cobalt Blue', '#3663d8', '#2a303c'), ('Gunmetal', '#656a76', '#b8c2cb'),
      ('Pearl White', '#ebedeb', '#416cc0'), ('Bronze', '#9e7047', '#2c2d34')]),
+ ('fellrunner', 'Fellrunner Rally', 'Cars', b_fellrunner, [
+     ('Forest Stage', '#287a54', '#f4dc83'), ('Snow Stage', '#ecefea', '#2f62c4'),
+     ('Gravel Stage', '#e37b32', '#252d3b'), ('Night Stage', '#454d69', '#f0f0ef')]),
+ ('komame', 'Komame Kei Pickup', 'Trucks', b_komame, [
+     ('Mint', '#8bc5a5', '#32474f'), ('Cream', '#e9d7ad', '#636c70'),
+     ('Harbour Blue', '#4e8eb6', '#e5e0ca'), ('Persimmon', '#cc694a', '#28303f')]),
+ ('ironwood', 'Ironwood V8', 'Cars', b_ironwood, [
+     ('Burnt Orange', '#cf591e', '#24242c'), ('Oxide Red', '#a52939', '#24242c'),
+     ('Lake Blue', '#2e6598', '#e1dbbd'), ('Plum', '#70517d', '#282433')]),
+ ('peregrine', 'Peregrine S', 'Cars', b_peregrine, [
+     ('Rosso', '#cb2938', '#23252d'), ('Solar Yellow', '#eec042', '#25263a'),
+     ('Cyan', '#35a7b9', '#222634'), ('Silver', '#c2cad0', '#a33846')]),
 ]
 
 out = []
