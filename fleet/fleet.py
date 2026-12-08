@@ -1,0 +1,525 @@
+import bpy, bmesh, math, json, sys
+
+def lin(c): return c/12.92 if c <= 0.04045 else ((c+0.055)/1.055)**2.4
+def hexc(h):
+    h = h.lstrip('#'); return tuple(lin(int(h[i:i+2], 16)/255) for i in (0, 2, 4))
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+MATS = {}
+def mat(name, hx, emit=False):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*hexc(hx), 1)
+    b.inputs["Roughness"].default_value = 0.6
+    if emit:
+        b.inputs["Emission Color"].default_value = (*hexc(hx), 1)
+        b.inputs["Emission Strength"].default_value = 1.5
+    MATS[name] = m
+    return m
+
+mat('Glass', '#2f5570'); mat('Trim', '#1b1c20'); mat('Chrome', '#c9ced4')
+mat('Head', '#fff2b0', True); mat('Tail', '#e01010', True); mat('Blue', '#2a6bff', True)
+mat('Amber', '#ffa000', True); mat('White', '#f2f2f0'); mat('Yellow', '#f5c518')
+mat('Red', '#cc2a1d'); mat('Grey', '#8a9099'); mat('Tan', '#c9a46a'); mat('Navy', '#1c4fd8')
+mat('Flag', '#1d3b8f')
+
+class V:
+    def __init__(s, id, paint, accent):
+        s.id = id; s.o = []; s.m = {}; s.paint = paint; s.accent = accent
+    def mat(s, name):
+        if name in ('Paint', 'Accent'):
+            k = name+'.'+s.id
+            if k not in s.m:
+                m = bpy.data.materials.new(k); m.use_nodes = True
+                b = m.node_tree.nodes["Principled BSDF"]
+                b.inputs["Base Color"].default_value = (*hexc(s.paint if name == 'Paint' else s.accent), 1)
+                b.inputs["Roughness"].default_value = 0.5
+                s.m[k] = m
+            return s.m[k]
+        return MATS[name]
+
+def mk(v, verts, faces, m, fix=True):
+    me = bpy.data.meshes.new('p'); me.from_pydata(verts, [], faces); me.update()
+    if fix:
+        bm = bmesh.new(); bm.from_mesh(me)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new('p', me); bpy.context.collection.objects.link(ob)
+    ob.data.materials.append(v.mat(m)); v.o.append(ob)
+    return ob
+
+def boxx(v, xa, xb, y0, y1, z0, z1, m):
+    vt = [(xa, y0, z0), (xb, y0, z0), (xb, y1, z0), (xa, y1, z0), (xa, y0, z1), (xb, y0, z1), (xb, y1, z1), (xa, y1, z1)]
+    fc = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    return mk(v, vt, fc, m)
+
+def box(v, y0, y1, z0, z1, W, m, x=0):
+    return boxx(v, x-W/2, x+W/2, y0, y1, z0, z1, m)
+
+def prof(v, pts, xa, xb, m):
+    n = len(pts)
+    vt = [(xa, y, z) for y, z in pts] + [(xb, y, z) for y, z in pts]
+    fc = [list(range(n))[::-1], list(range(n, 2*n))] + [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)]
+    return mk(v, vt, fc, m)
+
+def cyl(v, c, r, d, m, axis='x', seg=12, r2=None, rot=None):
+    r_ = {'x': (0, math.pi/2, 0), 'y': (math.pi/2, 0, 0), 'z': (0, 0, 0)}[axis] if rot is None else rot
+    if r2 is None:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=seg, radius=r, depth=d, location=c, rotation=r_)
+    else:
+        bpy.ops.mesh.primitive_cone_add(vertices=seg, radius1=r, radius2=r2, depth=d, location=c, rotation=r_)
+    ob = bpy.context.object; ob.data.materials.append(v.mat(m)); v.o.append(ob)
+    return ob
+
+def sl(seg, z):
+    (y0, z0), (y1, z1) = seg
+    return y0 + (y1-y0)*(z-z0)/(z1-z0)
+
+def finish(v, name):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in v.o: o.select_set(True)
+    bpy.context.view_layer.objects.active = v.o[0]
+    bpy.ops.object.join()
+    o = bpy.context.object; o.name = name; o.data.name = name
+    return o
+
+# ---------- shared parts ----------
+def arches(v, axles, W):
+    for a in axles:
+        for s in (-1, 1):
+            cyl(v, (s*(W/2-0.01), a['y'], a['R']*1.03), a['R']*1.1, 0.06, 'Trim', 'x', 14)
+
+def axle(y, R, W, w, steer=0, drive=0):
+    return dict(y=y, R=R, x=W/2+0.04-w/2, w=w, steer=steer, drive=drive)
+
+def batten(v, y0, y1, z0, W, m1, m2, rows=2, sq=0.4, h=0.17):
+    n = int((y1-y0)/sq)
+    for i in range(n):
+        for r in range(rows):
+            m = m1 if (i+r) % 2 == 0 else m2
+            boxx(v, W/2, W/2+0.012, y0+i*sq, y0+(i+1)*sq, z0+r*h, z0+(r+1)*h, m)
+            boxx(v, -W/2-0.012, -W/2, y0+i*sq, y0+(i+1)*sq, z0+r*h, z0+(r+1)*h, m)
+
+def lightbar(v, y, z, W):
+    box(v, y-0.15, y+0.15, z, z+0.1, W, 'Trim')
+    for s in (-1, 1):
+        box(v, y-0.14, y+0.14, z+0.1, z+0.25, W*0.42, 'Blue', x=s*W*0.24)
+
+def greenhouse(v, ywb, ywt, yrt, yrb, zb, zk, H, Wg, pil=0.1, rear=True):
+    prof(v, [(ywb, zb-0.02), (ywt, H), (yrt, H), (yrb, zk-0.02)], -Wg/2, Wg/2, 'Paint')
+    F = ((ywb, zb), (ywt, H)); R = ((yrb, zk), (yrt, H))
+    z1 = max(zb, zk)+0.04; z2 = H-0.09
+    prof(v, [(sl(F, z1)-pil, z1), (sl(F, z2)-pil, z2), (sl(R, z2)+pil, z2), (sl(R, z1)+pil, z1)], -Wg/2-0.012, Wg/2+0.012, 'Glass')
+    za, zt = zb+0.04, H-0.07
+    prof(v, [(sl(F, za), za), (sl(F, zt), zt), (sl(F, zt)+0.013, zt+0.007), (sl(F, za)+0.013, za+0.007)], -Wg/2+0.09, Wg/2-0.09, 'Glass')
+    if rear:
+        za, zt = zk+0.04, H-0.07
+        prof(v, [(sl(R, za), za), (sl(R, zt), zt), (sl(R, zt)-0.013, zt+0.007), (sl(R, za)-0.013, za+0.007)], -Wg/2+0.09, Wg/2-0.09, 'Glass')
+
+def car_details(v, P, ywb, zk, mirrors=True):
+    L, W, c, zf, zb = P['L'], P['W'], P['c'], P['zf'], P['zb']
+    box(v, L/2-0.05, L/2+0.08, c, c+0.2, W+0.04, 'Trim'); box(v, -L/2-0.08, -L/2+0.05, c, c+0.2, W+0.04, 'Trim')
+    box(v, L/2-0.03, L/2+0.02, zf-0.22, zf-0.03, W*0.5, 'Trim')
+    for s in (-1, 1):
+        box(v, L/2-0.05, L/2+0.03, zf-0.2, zf-0.01, 0.34, 'Head', x=s*(W/2-0.3))
+        box(v, -L/2-0.03, -L/2+0.05, zk-0.28, zk-0.08, 0.3, 'Tail', x=s*(W/2-0.26))
+        if mirrors:
+            boxx(v, s*(W/2-0.02) if s > 0 else -(W/2+0.16), (W/2+0.16) if s > 0 else -(W/2-0.02), ywb-0.2, ywb-0.04, zb+0.05, zb+0.2, 'Trim')
+    box(v, L/2+0.05, L/2+0.1, c+0.02, c+0.14, 0.5, 'White'); box(v, -L/2-0.1, -L/2-0.05, c+0.05, c+0.17, 0.5, 'Yellow')
+
+def car(v, P):
+    L, W, c, zf, zb, zk, H = P['L'], P['W'], P['c'], P['zf'], P['zb'], P['zk'], P['H']
+    f = lambda fr: L/2-fr*L
+    ywb, ywt, yrt, yrb = f(P['wb']), f(P['at']), f(P['re']), f(P['rb'])
+    nose = P.get('nose', 0.3)
+    prof(v, [(-L/2, c), (L/2, c), (L/2, zf), (L/2-nose, zb), (-L/2+0.2, zk), (-L/2, zk-0.1)], -W/2, W/2, 'Paint')
+    Wg = W-0.16
+    greenhouse(v, ywb, ywt, yrt, yrb, zb, zk, H, Wg, P.get('pil', 0.1))
+    if P.get('roofacc'): box(v, yrt-0.02, ywt+0.02, H-0.01, H+0.03, Wg+0.02, 'Accent')
+    if P.get('flag'):
+        s = 0.0
+        vt = [(-Wg/2+0.04, yrt+0.03, H+0.032), (Wg/2-0.04, yrt+0.03, H+0.032), (Wg/2-0.04, ywt-0.03, H+0.032), (-Wg/2+0.04, ywt-0.03, H+0.032)]
+        ob = mk(v, vt, [(0, 1, 2, 3)], 'Flag', fix=False)
+        me = ob.data; uv = me.uv_layers.new(name='UVMap')
+        for i, co in enumerate([(0, 0), (1, 0), (1, 1), (0, 1)]): uv.data[i].uv = co
+    car_details(v, P, ywb, zk)
+    wb = P['wbase']; of = P.get('of', (L-wb)*0.5)
+    yf = L/2-of; yr = yf-wb; R = P['R']; w = P.get('w', 0.22)
+    ax = [axle(yf, R, W, w, 1, 0), axle(yr, R, W, w, 0, 1)]
+    arches(v, ax, W)
+    return dict(L=L, W=W, H=H, axles=ax, hull=[[-L/2, L/2, c, zb, W], [yrb, ywb, zb, H, Wg]]), ywb, ywt, yrt, yrb, Wg
+
+def van(v, P):
+    L, W, H, c, zf, zbn, nose = P['L'], P['W'], P['H'], P['c'], P['zf'], P['zbn'], P.get('nose', 0.35)
+    ywb, ywt = L/2-P['fb'], L/2-P['wt']
+    prof(v, [(-L/2, c), (L/2, c), (L/2, zf), (L/2-nose, zbn), (ywb, zbn), (ywt, H), (-L/2, H)], -W/2, W/2, 'Paint')
+    F = ((ywb, zbn), (ywt, H))
+    za, zt = zbn+0.05, H-0.1
+    prof(v, [(sl(F, za), za), (sl(F, zt), zt), (sl(F, zt)+0.013, zt+0.007), (sl(F, za)+0.013, za+0.007)], -W/2+0.1, W/2-0.1, 'Glass')
+    ycr = ywb-P.get('cabw', 1.15)
+    z1, z2 = zbn+0.12, H-0.15
+    prof(v, [(sl(F, z1)-0.08, z1), (sl(F, z2)-0.08, z2), (ycr, z2), (ycr, z1)], -W/2-0.012, W/2+0.012, 'Glass')
+    box(v, ycr-0.015, ycr+0.015, c+0.25, z1-0.02, W+0.02, 'Trim')
+    box(v, L/2-0.05, L/2+0.08, c, c+0.22, W+0.04, 'Trim'); box(v, -L/2-0.08, -L/2+0.05, c, c+0.22, W+0.04, 'Trim')
+    box(v, L/2-0.03, L/2+0.02, zf-0.25, zf-0.03, W*0.5, 'Trim')
+    for s in (-1, 1):
+        box(v, L/2-0.05, L/2+0.03, zf-0.22, zf-0.02, 0.36, 'Head', x=s*(W/2-0.3))
+        box(v, -L/2-0.03, -L/2+0.05, c+0.45, c+0.95, 0.16, 'Tail', x=s*(W/2-0.12))
+        boxx(v, s*(W/2-0.02) if s > 0 else -(W/2+0.2), (W/2+0.2) if s > 0 else -(W/2-0.02), ywb-0.1, ywb+0.05, zbn+0.2, zbn+0.55, 'Trim')
+    box(v, -L/2-0.012, -L/2+0.01, c+0.3, H-0.15, 0.025, 'Trim')
+    box(v, L/2+0.05, L/2+0.1, c+0.02, c+0.14, 0.5, 'White'); box(v, -L/2-0.1, -L/2-0.05, c+0.05, c+0.17, 0.5, 'Yellow')
+    wb = P['wbase']; of = P.get('of', (L-wb)*0.45)
+    yf = L/2-of; yr = yf-wb; R = P['R']; w = P.get('w', 0.26)
+    ax = [axle(yf, R, W, w, 1, 0), axle(yr, R, W, w, 0, 1)]
+    arches(v, ax, W)
+    return dict(L=L, W=W, H=H, axles=ax, hull=[[-L/2, L/2, c, zbn, W], [-L/2, ywb, zbn, H, W]]), ywb, ycr
+
+def cab(v, yf, yb, z0, zs, Hc, W, mat='Paint', rake=0.25, lights=True):
+    prof(v, [(yb, z0), (yf, z0), (yf, zs), (yf-rake, Hc), (yb, Hc)], -W/2, W/2, mat)
+    F = ((yf, zs), (yf-rake, Hc)); za, zt = zs+0.08, Hc-0.18
+    prof(v, [(sl(F, za), za), (sl(F, zt), zt), (sl(F, zt)+0.013, zt+0.003), (sl(F, za)+0.013, za+0.003)], -W/2+0.18, W/2-0.18, 'Glass')
+    boxx(v, -W/2-0.012, W/2+0.012, yb+0.15, yf-0.55, zs+0.1, Hc-0.15, 'Glass')
+    box(v, yf-0.02, yf+0.04, z0+0.15, zs-0.1, W-0.5, 'Trim')
+    box(v, yf, yf+0.2, z0-0.15, z0+0.3, W+0.04, 'Trim')
+    for s in (-1, 1):
+        box(v, yf-0.02, yf+0.06, z0+0.35, z0+0.6, 0.4, 'Head', x=s*(W/2-0.3))
+        boxx(v, s*(W/2) if s > 0 else -(W/2+0.35), (W/2+0.35) if s > 0 else -(W/2), yf-0.65, yf-0.52, zs+0.05, zs+0.75, 'Trim')
+    box(v, yf+0.06, yf+0.11, z0-0.1, z0+0.02, 0.5, 'White')
+
+def chassis(v, y0, y1, z0, z1, W=1.3):
+    box(v, y0, y1, z0, z1, W, 'Trim')
+
+def rear_lights(v, yb, z, W):
+    for s in (-1, 1): box(v, yb-0.03, yb+0.05, z, z+0.3, 0.22, 'Tail', x=s*(W/2-0.2))
+    box(v, yb-0.1, yb-0.05, z-0.2, z-0.08, 0.5, 'Yellow')
+
+# ======================= builders =======================
+def b_mini(v):
+    P = dict(L=3.05, W=1.4, R=0.25, c=0.17, zf=0.5, zb=0.68, zk=0.68, H=1.33, wb=0.22, at=0.34, re=0.79, rb=0.89, wbase=2.0, of=0.5, nose=0.2, w=0.18, roofacc=1, flag=1)
+    s, *_ = car(v, P); return dict(s, mass=200, power=0.8, vmax=24)
+
+def b_hatch(v):
+    P = dict(L=3.95, W=1.72, R=0.3, c=0.21, zf=0.55, zb=0.82, zk=0.84, H=1.48, wb=0.25, at=0.41, re=0.8, rb=0.94, wbase=2.5, of=0.72)
+    s, *_ = car(v, P); return dict(s, mass=260, power=0.85, vmax=28)
+
+def b_saloon(v):
+    P = dict(L=4.8, W=1.85, R=0.33, c=0.24, zf=0.6, zb=0.86, zk=0.9, H=1.43, wb=0.27, at=0.43, re=0.66, rb=0.77, wbase=2.9, of=0.9)
+    s, *_ = car(v, P); return dict(s, mass=330, power=1.0, vmax=32)
+
+def b_estate(v):
+    P = dict(L=4.7, W=1.82, R=0.33, c=0.24, zf=0.6, zb=0.86, zk=0.88, H=1.5, wb=0.26, at=0.4, re=0.93, rb=0.975, wbase=2.8, of=0.9)
+    s, ywb, ywt, yrt, yrb, Wg = car(v, P)
+    for sd in (-1, 1): box(v, yrt, ywt, P['H']+0.02, P['H']+0.07, 0.05, 'Trim', x=sd*(Wg/2-0.08))
+    return dict(s, mass=340, power=0.9, vmax=30)
+
+def b_sports(v):
+    P = dict(L=4.5, W=1.85, R=0.33, c=0.2, zf=0.5, zb=0.72, zk=0.78, H=1.2, wb=0.4, at=0.52, re=0.68, rb=0.8, wbase=2.7, of=0.85, nose=0.5, pil=0.14)
+    s, *_ = car(v, P)
+    box(v, -L_ if False else -2.25, -2.0, 0.78, 0.84, 1.2, 'Paint')
+    return dict(s, mass=300, power=1.25, vmax=40)
+
+def b_4x4(v):
+    P = dict(L=4.0, W=1.8, R=0.42, c=0.46, zf=1.0, zb=1.2, zk=1.2, H=2.0, wb=0.27, at=0.31, re=0.96, rb=0.985, wbase=2.4, of=0.75, nose=0.15, w=0.3, pil=0.06)
+    s, ywb, ywt, yrt, yrb, Wg = car(v, P)
+    for sd in (-1, 1): box(v, yrt, ywt, 2.02, 2.09, 0.05, 'Trim', x=sd*(Wg/2-0.1))
+    for i in range(5): box(v, yrt+0.1+i*(ywt-yrt-0.2)/4, yrt+0.16+i*(ywt-yrt-0.2)/4, 2.02, 2.1, Wg-0.1, 'Trim')
+    cyl(v, (0, -2.12, 1.1), 0.4, 0.2, 'Trim', 'y', 12)
+    return dict(s, mass=380, power=0.9, vmax=26)
+
+def b_taxi(v):
+    P = dict(L=4.6, W=1.8, R=0.33, c=0.24, zf=0.6, zb=0.8, zk=0.82, H=1.82, wb=0.23, at=0.29, re=0.9, rb=0.94, wbase=2.9, of=0.8, nose=0.3, pil=0.06)
+    s, ywb, ywt, yrt, yrb, Wg = car(v, P)
+    box(v, ywt-0.9, ywt-0.3, 1.82, 1.99, 0.5, 'Yellow')
+    return dict(s, mass=360, power=0.8, vmax=26)
+
+def b_police(v):
+    P = dict(L=4.7, W=1.82, R=0.33, c=0.24, zf=0.6, zb=0.86, zk=0.88, H=1.5, wb=0.26, at=0.4, re=0.93, rb=0.975, wbase=2.8, of=0.9)
+    s, ywb, ywt, yrt, yrb, Wg = car(v, P)
+    batten(v, -2.05, 1.65, 0.42, P['W'], 'Accent', 'Yellow', 2, 0.4, 0.2)
+    lightbar(v, (ywt+yrt)/2, P['H']+0.02, 1.0)
+    return dict(s, mass=340, power=1.15, vmax=38)
+
+def b_camper(v):
+    P = dict(L=4.3, W=1.72, H=1.95, c=0.3, zf=0.7, zbn=0.95, nose=0.05, fb=0.45, wt=0.7, R=0.33, wbase=2.4, of=0.6, cabw=0.95)
+    s, ywb, ycr = van(v, P)
+    box(v, -2.15, 2.1, 1.9, 1.99, P['W']+0.02, 'Accent')
+    prof(v, [(-2.1, 1.99), (1.5, 1.99), (1.3, 2.18), (-1.9, 2.18)], -0.8, 0.8, 'Accent')
+    box(v, ycr-1.4, ycr-0.4, 1.0, 1.6, P['W']+0.02, 'Glass')
+    return dict(s, mass=320, power=0.6, vmax=20)
+
+def b_transit(v):
+    P = dict(L=5.3, W=2.0, H=2.1, c=0.3, zf=0.7, zbn=1.0, fb=1.0, wt=1.5, R=0.36, wbase=3.3)
+    s, ywb, ycr = van(v, P)
+    for sd in (-1, 1): box(v, -2.4, 1.0, 2.12, 2.17, 0.05, 'Trim', x=sd*0.55)
+    return dict(s, mass=360, power=0.8, vmax=28)
+
+def b_post(v):
+    P = dict(L=4.9, W=1.95, H=2.15, c=0.3, zf=0.7, zbn=1.0, fb=0.95, wt=1.4, R=0.36, wbase=3.0)
+    s, ywb, ycr = van(v, P)
+    boxx(v, 1.0, 1.012, ycr-1.3, ycr-0.1, 0.9, 1.0, 'Accent'); boxx(v, -1.012, -1.0, ycr-1.3, ycr-0.1, 0.9, 1.0, 'Accent')
+    box(v, -2.4, ywb, 0.78, 0.9, P['W']+0.012, 'Accent')
+    return dict(s, mass=330, power=0.75, vmax=24)
+
+def b_ambulance(v):
+    P = dict(L=5.9, W=2.05, H=2.65, c=0.34, zf=0.75, zbn=1.15, fb=1.1, wt=1.7, R=0.38, wbase=3.6)
+    s, ywb, ycr = van(v, P)
+    batten(v, -2.7, ycr-0.15, 0.7, P['W'], 'Accent', 'Yellow', 2, 0.4, 0.2)
+    lightbar(v, ywb-0.4, P['H']+0.0, 1.3)
+    box(v, -2.5, 0, 2.2, 2.45, P['W']+0.02, 'Accent')
+    return dict(s, mass=420, power=0.9, vmax=32)
+
+def b_icecream(v):
+    P = dict(L=5.0, W=2.0, H=2.3, c=0.3, zf=0.7, zbn=1.0, fb=1.0, wt=1.45, R=0.36, wbase=3.1)
+    s, ywb, ycr = van(v, P)
+    boxx(v, 1.0, 1.015, -1.4, ycr-0.4, 1.1, 1.9, 'Glass'); boxx(v, -1.015, -1.0, -1.4, ycr-0.4, 1.1, 1.9, 'Glass')
+    boxx(v, 1.0, 1.02, -1.5, ycr-0.35, 1.9, 2.05, 'Accent'); boxx(v, -1.02, -1.0, -1.5, ycr-0.35, 1.9, 2.05, 'Accent')
+    cyl(v, (0, -0.6, 2.7), 0.38, 0.8, 'Tan', 'z', 8, 0.05)
+    cyl(v, (0, -0.6, 3.12), 0.36, 0.4, 'White', 'z', 8)
+    cyl(v, (0, -0.6, 3.38), 0.22, 0.25, 'White', 'z', 8)
+    return dict(s, mass=330, power=0.6, vmax=20)
+
+def b_riot(v):
+    P = dict(L=5.6, W=2.0, H=2.4, c=0.32, zf=0.72, zbn=1.05, fb=1.0, wt=1.5, R=0.37, wbase=3.4)
+    s, ywb, ycr = van(v, P)
+    batten(v, -2.55, ycr-0.1, 0.62, P['W'], 'Accent', 'Yellow', 2, 0.4, 0.2)
+    lightbar(v, ywb-0.4, P['H'], 1.2)
+    for yy in (-1.8, -0.8, 0.2):
+        boxx(v, 1.0, 1.02, yy, yy+0.6, 1.4, 1.9, 'Trim'); boxx(v, -1.02, -1.0, yy, yy+0.6, 1.4, 1.9, 'Trim')
+    return dict(s, mass=400, power=0.8, vmax=28)
+
+def b_milk(v):
+    L, W = 3.9, 1.7; R = 0.28; c = 0.2
+    prof(v, [(-L/2, c), (L/2, c), (L/2, 0.7), (L/2-0.2, 0.9), (-L/2, 0.9)], -W/2, W/2, 'Paint')
+    for sx in (-1, 1):
+        for yy in (1.7, -0.2):
+            box(v, yy, yy+0.07, 0.9, 1.9, 0.07, 'Trim', x=sx*(W/2-0.06))
+    box(v, -0.3, 1.9, 1.88, 1.96, W+0.04, 'Accent')
+    box(v, 1.7, 1.77, 1.0, 1.88, W-0.2, 'Glass')
+    box(v, 0.1, 0.9, 0.9, 1.25, W-0.5, 'Trim', 0)
+    for i, y0 in enumerate((-1.9, -1.35, -0.8)):
+        for j, sx in enumerate((-0.4, 0.4)):
+            for k in range(2):
+                box(v, y0, y0+0.52, 0.9+k*0.34, 0.9+k*0.34+0.32, 0.7, 'Red', x=sx)
+                for b in (-0.18, 0.0, 0.18):
+                    box(v, y0+0.2, y0+0.32, 0.9+k*0.34+0.32, 0.9+k*0.34+0.4, 0.08, 'White', x=sx+b)
+    box(v, L/2-0.03, L/2+0.03, 0.4, 0.62, 0.9, 'Trim')
+    for s in (-1, 1): box(v, L/2-0.03, L/2+0.04, 0.45, 0.62, 0.22, 'Head', x=s*0.55)
+    box(v, -L/2-0.06, -L/2, 0.4, 0.55, 0.5, 'Yellow')
+    ax = [axle(1.35, R, W, 0.18, 1, 0), axle(-1.2, R, W, 0.18, 0, 1)]
+    arches(v, ax, W)
+    return dict(L=L, W=W, H=2.0, axles=ax, hull=[[-L/2, L/2, c, 0.95, W], [-0.3, 1.9, 0.95, 1.96, W-0.1]], mass=250, power=0.35, vmax=8)
+
+def b_pickup(v):
+    L, W, R, c = 5.1, 1.9, 0.4, 0.34
+    prof(v, [(-0.3, c), (L/2, c), (L/2, 0.82), (L/2-0.4, 1.04), (-0.3, 1.04)], -W/2, W/2, 'Paint')
+    greenhouse(v, 1.45, 1.05, -0.15, -0.3, 1.04, 1.04, 1.78, W-0.2, 0.08)
+    box(v, -L/2, -0.3, c, 0.78, W, 'Paint'); box(v, -L/2+0.05, -0.3, 0.78, 0.84, W-0.2, 'Trim')
+    for s in (-1, 1): box(v, -L/2, -0.3, 0.78, 1.2, 0.1, 'Paint', x=s*(W/2-0.05))
+    box(v, -L/2, -L/2+0.1, 0.78, 1.2, W, 'Paint'); box(v, -0.42, -0.3, 0.78, 1.2, W, 'Paint')
+    box(v, L/2-0.05, L/2+0.1, c, c+0.22, W+0.04, 'Trim'); box(v, -L/2-0.1, -L/2+0.05, c, c+0.22, W+0.04, 'Trim')
+    box(v, L/2-0.03, L/2+0.02, 0.62, 0.8, W*0.5, 'Trim')
+    for s in (-1, 1):
+        box(v, L/2-0.05, L/2+0.03, 0.62, 0.8, 0.34, 'Head', x=s*(W/2-0.3))
+        box(v, -L/2, -L/2+0.12, 0.9, 1.1, 0.2, 'Tail', x=s*(W/2-0.12))
+        boxx(v, s*(W/2-0.02) if s > 0 else -(W/2+0.16), (W/2+0.16) if s > 0 else -(W/2-0.02), 1.55, 1.7, 1.1, 1.26, 'Trim')
+    box(v, L/2+0.05, L/2+0.1, c+0.02, c+0.14, 0.5, 'White'); box(v, -L/2-0.1, -L/2-0.05, 0.4, 0.52, 0.5, 'Yellow')
+    ax = [axle(1.6, R, W, 0.3, 1, 0), axle(-1.6, R, W, 0.3, 0, 1)]
+    arches(v, ax, W)
+    return dict(L=L, W=W, H=1.78, axles=ax, hull=[[-L/2, L/2, c, 1.04, W], [-0.3, 1.45, 1.04, 1.78, W-0.2]], mass=350, power=1.0, vmax=30)
+
+def b_bin(v):
+    W, R = 2.5, 0.5
+    cab(v, 4.3, 2.3, 0.7, 1.75, 3.0, W, 'Accent')
+    chassis(v, -4.0, 2.3, 0.6, 1.1)
+    prof(v, [(-4.35, 1.1), (2.2, 1.1), (2.2, 3.55), (-3.2, 3.55), (-4.35, 2.7)], -W/2, W/2, 'Paint')
+    box(v, -4.42, -3.9, 1.2, 2.3, W-0.5, 'Trim')
+    for s in (-1, 1): box(v, -4.5, -4.4, 1.2, 3.0, 0.15, 'Grey', x=s*(W/2-0.2))
+    box(v, -4.4, -4.3, 1.1, 1.3, W, 'Yellow')
+    rear_lights(v, -4.35, 2.0, W)
+    for s in (-1, 1): boxx(v, s*(W/2) if s > 0 else -(W/2+0.01), (W/2+0.01) if s > 0 else -(W/2), -3.0, 1.9, 1.2, 1.45, 'Accent')
+    ax = [axle(3.2, R, W, 0.32, 1, 0), axle(-1.6, R, W, 0.32, 0, 1), axle(-3.0, R, W, 0.32, 0, 1)]
+    arches(v, ax, W)
+    return dict(L=8.9, W=W, H=3.55, axles=ax, hull=[[-4.4, 4.3, 0.55, 1.1, W], [2.3, 4.3, 1.1, 3.0, W], [-4.4, 2.2, 1.1, 3.55, W]], mass=1500, power=0.5, vmax=20)
+
+def b_fire(v):
+    W, R = 2.5, 0.5
+    cab(v, 4.2, 1.9, 0.7, 1.75, 3.0, W, 'Paint')
+    boxx(v, -W/2-0.012, W/2+0.012, 1.9, 2.0, 0.6, 1.0, 'Accent')
+    lightbar(v, 3.2, 3.0, 1.6)
+    chassis(v, -4.0, 2.3, 0.6, 1.1)
+    box(v, -4.2, 1.8, 1.1, 3.3, W, 'Paint')
+    for s in (-1, 1):
+        sx = s*(W/2)
+        for i in range(3):
+            y0 = -3.7+i*1.75
+            boxx(v, sx if s > 0 else sx-0.012, sx+0.012 if s > 0 else sx, y0, y0+1.6, 1.45, 2.95, 'Grey')
+        boxx(v, sx if s > 0 else sx-0.012, sx+0.012 if s > 0 else sx, -3.7, 1.7, 1.2, 1.4, 'Accent')
+    for s in (-1, 1):
+        box(v, -4.0, 1.0, 3.3, 3.4, 0.06, 'Grey', x=s*0.45)
+    for i in range(10): box(v, -4.0+i*0.5, -3.95+i*0.5, 3.3, 3.4, 0.9, 'Grey')
+    batten(v, -W/2+0.0, W/2, 1.15, 0.0001, 'Accent', 'Yellow', 0)
+    for i in range(6):
+        for r in range(2):
+            m = 'Accent' if (i+r) % 2 == 0 else 'Yellow'
+            box(v, -4.212, -4.2, 1.2+r*0.25, 1.45+r*0.25, 0.4, m, x=-1.0+i*0.4)
+    rear_lights(v, -4.2, 1.5, W)
+    ax = [axle(3.0, R, W, 0.32, 1, 0), axle(-1.2, R, W, 0.32, 0, 1), axle(-2.7, R, W, 0.32, 0, 1)]
+    arches(v, ax, W)
+    return dict(L=8.4, W=W, H=3.4, axles=ax, hull=[[-4.2, 4.2, 0.55, 1.1, W], [1.9, 4.2, 1.1, 3.0, W], [-4.2, 1.8, 1.1, 3.4, W]], mass=1300, power=0.75, vmax=26)
+
+def b_gritter(v):
+    W, R = 2.5, 0.5
+    cab(v, 4.2, 2.2, 0.7, 1.75, 3.0, W, 'Paint')
+    box(v, 3.0, 3.35, 3.0, 3.22, 0.35, 'Amber')
+    chassis(v, -4.0, 2.3, 0.6, 1.1)
+    prof(v, [(-3.9, 1.1), (2.0, 1.1), (2.0, 2.9), (-3.9, 2.9)], -W/2, W/2, 'Paint')
+    prof(v, [(-3.9, 2.9), (2.0, 2.9), (2.0, 3.1), (-3.9, 3.1)], -W/2+0.2, W/2-0.2, 'Trim')
+    cyl(v, (0, -4.15, 1.4), 0.6, 0.08, 'Grey', 'z', 14)
+    box(v, -4.1, -3.9, 1.2, 1.5, 0.5, 'Grey')
+    box(v, 4.3, 4.55, 0.45, 1.25, W+0.2, 'Grey'); box(v, 4.4, 4.56, 1.1, 1.3, W+0.2, 'Yellow')
+    for i in range(8): box(v, -4.0, -3.95, 1.55, 2.0, 0.3, 'Yellow' if i % 2 == 0 else 'Trim', x=-1.05+i*0.3)
+    rear_lights(v, -3.9, 1.3, W)
+    ax = [axle(3.0, R, W, 0.32, 1, 0), axle(-1.4, R, W, 0.32, 0, 1), axle(-2.8, R, W, 0.32, 0, 1)]
+    arches(v, ax, W)
+    return dict(L=8.6, W=W, H=3.2, axles=ax, hull=[[-4.0, 4.5, 0.55, 1.1, W], [2.2, 4.2, 1.1, 3.0, W], [-3.9, 2.0, 1.1, 3.1, W]], mass=1200, power=0.6, vmax=22)
+
+def b_tipper(v):
+    W, R = 2.5, 0.5
+    cab(v, 4.0, 2.0, 0.7, 1.75, 3.0, W, 'Accent')
+    chassis(v, -4.0, 2.3, 0.6, 1.1)
+    box(v, -4.0, 1.8, 1.1, 1.22, W, 'Trim')
+    box(v, 1.7, 1.9, 1.22, 3.4, W, 'Paint')
+    for s in (-1, 1): box(v, -4.0, 1.8, 1.22, 2.35, 0.12, 'Paint', x=s*(W/2-0.06))
+    box(v, -4.0, -3.88, 1.22, 2.35, W, 'Paint')
+    prof(v, [(-3.7, 1.22), (1.6, 1.22), (1.2, 2.2), (-3.2, 2.35)], -W/2+0.12, W/2-0.12, 'Tan')
+    rear_lights(v, -4.0, 1.3, W)
+    ax = [axle(2.9, R, W, 0.32, 1, 0), axle(-1.4, R, W, 0.32, 0, 1), axle(-2.8, R, W, 0.32, 0, 1)]
+    arches(v, ax, W)
+    return dict(L=8.1, W=W, H=3.4, axles=ax, hull=[[-4.0, 4.0, 0.55, 1.1, W], [2.0, 4.0, 1.1, 3.0, W], [-4.0, 1.9, 1.1, 2.4, W]], mass=1400, power=0.6, vmax=22)
+
+def b_mixer(v):
+    W, R = 2.5, 0.5
+    cab(v, 4.1, 2.1, 0.7, 1.75, 3.0, W, 'Accent')
+    chassis(v, -4.0, 2.3, 0.6, 1.1)
+    box(v, -4.0, 1.9, 1.1, 1.3, W-0.4, 'Trim')
+    th = 0.22; d = (0, math.cos(th), math.sin(th)); a = th-math.pi/2
+    base = (0, -0.9, 2.55)
+    def at(t): return (0, base[1]+d[1]*t, base[2]+d[2]*t)
+    cyl(v, at(-1.9), 0.34, 1.4, 'Paint', rot=(a, 0, 0), seg=14, r2=1.3)
+    cyl(v, at(0.0), 1.3, 2.4, 'Paint', rot=(a, 0, 0), seg=14)
+    cyl(v, at(1.9), 1.3, 1.4, 'Paint', rot=(a, 0, 0), seg=14, r2=0.7)
+    for t in (-0.9, 0.0, 0.9):
+        cyl(v, at(t), 1.33, 0.14, 'Accent', rot=(a, 0, 0), seg=14)
+    box(v, -4.1, -3.9, 1.3, 1.9, 0.6, 'Grey')
+    rear_lights(v, -4.0, 1.3, W)
+    ax = [axle(3.0, R, W, 0.32, 1, 0), axle(-1.4, R, W, 0.32, 0, 1), axle(-2.8, R, W, 0.32, 0, 1)]
+    arches(v, ax, W)
+    return dict(L=8.2, W=W, H=3.9, axles=ax, hull=[[-4.0, 4.1, 0.55, 1.1, W], [2.1, 4.1, 1.1, 3.0, W], [-3.3, 2.0, 1.1, 3.8, 2.6]], mass=1500, power=0.5, vmax=20)
+
+def b_tow(v):
+    W, R = 2.3, 0.45
+    cab(v, 3.2, 1.2, 0.65, 1.6, 2.7, W, 'Paint', rake=0.2)
+    box(v, 2.2, 2.5, 2.7, 2.92, 0.5, 'Amber', x=0)
+    chassis(v, -3.4, 1.4, 0.55, 1.0)
+    box(v, -3.4, 1.0, 1.0, 1.15, W, 'Accent')
+    for s in (-1, 1): box(v, -3.4, 1.0, 1.15, 1.3, 0.08, 'Trim', x=s*(W/2-0.04))
+    box(v, 0.9, 1.1, 1.15, 2.3, W, 'Paint'); box(v, 0.7, 1.0, 1.5, 1.9, 0.5, 'Trim')
+    for i in range(8): box(v, -3.4+i*0.5, -3.35+i*0.5, 1.15, 1.17, W, 'Yellow' if i % 2 == 0 else 'Trim')
+    rear_lights(v, -3.4, 1.25, W)
+    ax = [axle(2.1, R, W, 0.3, 1, 0), axle(-1.9, R, W, 0.3, 0, 1)]
+    arches(v, ax, W)
+    return dict(L=6.6, W=W, H=2.9, axles=ax, hull=[[-3.4, 3.2, 0.5, 1.15, W], [1.2, 3.2, 1.15, 2.7, W]], mass=900, power=0.7, vmax=24)
+
+def b_tractor(v):
+    R1, R2 = 0.82, 0.52
+    box(v, 0.3, 2.4, 0.95, 1.65, 0.85, 'Paint'); box(v, 2.38, 2.45, 1.0, 1.55, 0.7, 'Trim')
+    box(v, 0.3, 1.5, 0.75, 0.95, 0.5, 'Trim')
+    for s in (-1, 1): box(v, 2.38, 2.46, 1.1, 1.3, 0.2, 'Head', x=s*0.28)
+    box(v, -1.5, 0.3, 0.95, 1.2, 1.5, 'Paint'); box(v, -1.6, 0.25, 1.2, 3.1, 1.4, 'Glass')
+    for xa, xb in ((-0.7, -0.62), (0.62, 0.7)):
+        pass
+    for s in (-1, 1):
+        for yy in (-1.55, 0.15): box(v, yy, yy+0.1, 1.2, 3.1, 0.1, 'Paint', x=s*0.67)
+    box(v, -1.65, 0.3, 3.1, 3.2, 1.6, 'Accent')
+    cyl(v, (0.25, 1.9, 2.1), 0.05, 0.9, 'Trim', 'z', 6); v.o[-1].location.x = 0.3
+    box(v, -0.9, -0.4, 3.2, 3.4, 0.3, 'Amber')
+    for s in (-1, 1):
+        box(v, -1.2, 0.8, 1.75, 1.85, 0.6, 'Paint', x=s*1.05)
+        box(v, 0.8, 1.0, 1.0, 1.5, 0.4, 'Paint', x=s*0.7)
+    box(v, -2.1, -1.4, 0.6, 0.75, 0.9, 'Trim')
+    ax = [dict(y=1.9, R=R2, x=0.85, w=0.34, steer=1, drive=0), dict(y=-0.6, R=R1, x=1.1, w=0.55, steer=0, drive=1)]
+    return dict(L=4.6, W=2.4, H=3.2, axles=ax, hull=[[0.3, 2.45, 0.7, 1.7, 1.0], [-1.7, 0.3, 0.9, 3.2, 1.5], [-0.9, 0.3, 0.5, 1.2, 2.2]], mass=700, power=0.5, vmax=12)
+
+def b_bus(v):
+    L, W, R = 9.6, 2.5, 0.5
+    prof(v, [(-L/2, 0.45), (L/2, 0.45), (L/2, 4.35), (-L/2, 4.35)], -W/2, W/2, 'Paint')
+    box(v, -L/2, L/2, 2.45, 2.75, W+0.012, 'Accent')
+    box(v, -L/2, L/2, 4.3, 4.42, W-0.1, 'Accent')
+    boxx(v, -W/2-0.012, W/2+0.012, -4.5, 4.0, 1.2, 2.3, 'Glass')
+    boxx(v, -W/2-0.012, W/2+0.012, -4.6, 4.5, 3.1, 4.1, 'Glass')
+    box(v, L/2+0.0, L/2+0.02, 1.0, 2.3, W-0.3, 'Glass'); box(v, L/2+0.0, L/2+0.02, 3.1, 4.1, W-0.3, 'Glass')
+    box(v, L/2-0.01, L/2+0.03, 4.15, 4.3, 1.2, 'Amber')
+    for s in (-1, 1):
+        box(v, L/2-0.03, L/2+0.04, 0.6, 0.85, 0.4, 'Head', x=s*(W/2-0.35))
+        box(v, -L/2-0.03, -L/2+0.04, 0.8, 1.2, 0.25, 'Tail', x=s*(W/2-0.25))
+    box(v, L/2-0.05, L/2+0.12, 0.35, 0.65, W+0.04, 'Trim'); box(v, -L/2-0.12, -L/2+0.05, 0.35, 0.65, W+0.04, 'Trim')
+    boxx(v, W/2, W/2+0.015, 3.0, 4.2, 0.55, 2.3, 'Trim')
+    box(v, L/2+0.05, L/2+0.1, 0.4, 0.52, 0.5, 'White'); box(v, -L/2-0.1, -L/2-0.05, 0.45, 0.57, 0.5, 'Yellow')
+    yf, wb = 3.6, 5.4
+    ax = [axle(yf, R, W, 0.32, 1, 0), axle(yf-wb, R, W, 0.32, 0, 1)]
+    arches(v, ax, W)
+    return dict(L=L, W=W, H=4.4, axles=ax, hull=[[-L/2, L/2, 0.4, 2.7, W], [-L/2, L/2, 2.7, 4.4, W]], mass=1700, power=0.5, vmax=20)
+
+def b_box(v):
+    W, R = 2.5, 0.5
+    cab(v, 4.0, 2.0, 0.7, 1.75, 3.0, W, 'Accent')
+    chassis(v, -4.0, 2.3, 0.6, 1.1)
+    box(v, -4.0, 1.9, 1.1, 3.6, W, 'Paint')
+    box(v, -4.0, 1.9, 1.1, 1.3, W+0.02, 'Trim')
+    box(v, -4.01, -3.99, 1.3, 3.5, 0.03, 'Trim')
+    box(v, -4.03, -4.0, 1.4, 3.4, W-0.2, 'Grey')
+    box(v, -4.0, 1.9, 2.3, 2.6, W+0.02, 'Accent')
+    rear_lights(v, -4.0, 1.3, W)
+    ax = [axle(2.9, R, W, 0.32, 1, 0), axle(-2.4, R, W, 0.32, 0, 1)]
+    arches(v, ax, W)
+    return dict(L=8.0, W=W, H=3.6, axles=ax, hull=[[-4.0, 4.0, 0.55, 1.1, W], [2.0, 4.0, 1.1, 3.0, W], [-4.0, 1.9, 1.1, 3.6, W]], mass=1100, power=0.6, vmax=22)
+
+# ======================= fleet table =======================
+FLEET = [
+ ('mini', 'Classic Mini', 'Cars', b_mini, [('British Racing Green', '#1f5a2e', '#f2f2f0'), ('Cherry Red', '#c0262b', '#f2f2f0'), ('Union Jack', '#1d3b8f', '#c8102e'), ('Sunshine Yellow', '#f2c230', '#1b1c20')]),
+ ('hatch', 'Hatchback', 'Cars', b_hatch, [('Silver', '#b8bec6', '#f2f2f0'), ('Pillar Box Red', '#c8102e', '#f2f2f0'), ('Metallic Blue', '#2a52be', '#f2f2f0'), ('Lime Green', '#7cb518', '#f2f2f0')]),
+ ('saloon', 'Saloon', 'Cars', b_saloon, [('Dark Green', '#14452f', '#f2f2f0'), ('Silver Birch', '#aab0b8', '#f2f2f0'), ('Claret', '#6d1a2b', '#f2f2f0'), ('Cream', '#e8dfc2', '#f2f2f0')]),
+ ('estate', 'Estate', 'Cars', b_estate, [('Navy', '#1b2a5a', '#f2f2f0'), ('White', '#eeeeea', '#f2f2f0'), ('Sage', '#8aa68a', '#f2f2f0'), ('Gold', '#b8963e', '#f2f2f0')]),
+ ('sports', 'Sports Car', 'Cars', b_sports, [('Racing Green', '#0f4d2a', '#f2f2f0'), ('Silver', '#c4c9cf', '#f2f2f0'), ('Signal Red', '#c8102e', '#f2f2f0'), ('Midnight', '#14204d', '#f2f2f0')]),
+ ('fourby', 'Land Rover 4x4', 'Cars', b_4x4, [('Green', '#3a5f3a', '#f2f2f0'), ('Arctic White', '#eeeeea', '#f2f2f0'), ('Mid Grey', '#6c737b', '#f2f2f0'), ('Orange', '#d9731a', '#f2f2f0')]),
+ ('taxi', 'London Black Cab', 'Cars', b_taxi, [('Black', '#15161a', '#f2f2f0'), ('Maroon', '#5a1020', '#f2f2f0'), ('White', '#ecebe6', '#f2f2f0'), ('Racing Blue', '#1c3a7a', '#f2f2f0')]),
+ ('camper', 'Camper Van', 'Vans', b_camper, [('Cream & Orange', '#e6a23c', '#f0ead6'), ('Mint & White', '#7fc8a9', '#f2f2f0'), ('Sky Blue', '#6fb1e0', '#f2f2f0'), ('Sunset Pink', '#e57f9a', '#f0ead6')]),
+ ('police', 'Police Car', 'Emergency', b_police, [('Metropolitan', '#f2f2f0', '#1c4fd8'), ('Traffic', '#d9dde2', '#1c4fd8'), ('Armed Response', '#1b1c20', '#1c4fd8'), ('Rural', '#f2f2f0', '#2f8f46')]),
+ ('transit', 'Transit Van', 'Vans', b_transit, [('White', '#eeeeea', '#f2f2f0'), ('Blue', '#2f5aa8', '#f2f2f0'), ('Red', '#c8102e', '#f2f2f0'), ('Grey', '#7a828a', '#f2f2f0')]),
+ ('post', 'Post Van', 'Vans', b_post, [('Post Red', '#c8102e', '#f5c518'), ('Red & White', '#c8102e', '#ffffff'), ('Parcel Blue', '#2457a6', '#f5c518'), ('Special Delivery', '#b0121f', '#1b1c20')]),
+ ('ambulance', 'Ambulance', 'Emergency', b_ambulance, [('Yellow & Green', '#f2d21b', '#2f9e4f'), ('Yellow & Blue', '#f2d21b', '#1c4fd8'), ('White & Green', '#f2f2f0', '#2f9e4f'), ('White & Blue', '#f2f2f0', '#1c4fd8')]),
+ ('icecream', 'Ice Cream Van', 'Vans', b_icecream, [('Strawberry', '#f4a7c0', '#f2f2f0'), ('Mint', '#a7e3c4', '#f2f2f0'), ('Vanilla', '#f6edd0', '#e8618c'), ('Blueberry', '#8fb4f2', '#f2f2f0')]),
+ ('riotvan', 'Police Van', 'Emergency', b_riot, [('Police', '#f2f2f0', '#1c4fd8'), ('Prison Grey', '#6b747d', '#f5c518'), ('Dark', '#2a2d33', '#1c4fd8'), ('Border Force', '#ffffff', '#2f8f46')]),
+ ('milk', 'Milk Float', 'Vans', b_milk, [('Cream', '#f2ecd6', '#c8102e'), ('Blue', '#3b6fd1', '#ffffff'), ('Green', '#4a9a52', '#ffffff'), ('Red', '#c8102e', '#ffffff')]),
+ ('pickup', 'Pickup', 'Trucks', b_pickup, [('Red', '#c8102e', '#1b1c20'), ('Blue', '#2457a6', '#1b1c20'), ('White', '#eeeeea', '#1b1c20'), ('Forest Green', '#2f5d3a', '#1b1c20')]),
+ ('bin', 'Bin Lorry', 'Trucks', b_bin, [('Council Green', '#2e7d32', '#f2f2f0'), ('Slate Grey', '#56626e', '#f2f2f0'), ('Recycling Blue', '#1e63c4', '#f2f2f0'), ('Orange', '#e8710a', '#f2f2f0')]),
+ ('fire', 'Fire Engine', 'Emergency', b_fire, [('Red', '#d4121a', '#f5c518'), ('Red & White', '#d4121a', '#f2f2f0'), ('Rescue Yellow', '#f2c500', '#d4121a'), ('White', '#f2f2f0', '#d4121a')]),
+ ('gritter', 'Gritter', 'Trucks', b_gritter, [('Orange', '#f26b0a', '#1b1c20'), ('Yellow', '#f2c500', '#1b1c20'), ('Green', '#2e7d32', '#f2c500'), ('Blue', '#1e63c4', '#f2c500')]),
+ ('tipper', 'Tipper Truck', 'Trucks', b_tipper, [('Yellow', '#f2c500', '#2a2d33'), ('Orange', '#e8710a', '#2a2d33'), ('Blue', '#1e63c4', '#f2f2f0'), ('Red', '#c8102e', '#f2f2f0')]),
+ ('mixer', 'Cement Mixer', 'Trucks', b_mixer, [('Orange Drum', '#f08a1c', '#f2f2f0'), ('Yellow Drum', '#f2c500', '#2a2d33'), ('White Drum', '#eeeeea', '#c8102e'), ('Blue Drum', '#2a62c8', '#f2f2f0')]),
+ ('tow', 'Recovery Truck', 'Trucks', b_tow, [('Yellow', '#f2c500', '#1b1c20'), ('White', '#eeeeea', '#c8102e'), ('Red', '#c8102e', '#f2f2f0'), ('Blue', '#1e63c4', '#f5c518')]),
+ ('tractor', 'Farm Tractor', 'Farm & Bus', b_tractor, [('Green', '#2f8f3a', '#f2c500'), ('Red', '#c8102e', '#1b1c20'), ('Blue', '#2457a6', '#f2f2f0'), ('Orange', '#e8710a', '#1b1c20')]),
+ ('bus', 'Double-Decker Bus', 'Farm & Bus', b_bus, [('London Red', '#d4121a', '#f2f2f0'), ('Country Green', '#2f7d3a', '#f0e6b8'), ('Seaside Blue', '#2a6bc8', '#f2f2f0'), ('Heritage Cream', '#efe3b4', '#c8102e')]),
+ ('boxlorry', 'Delivery Lorry', 'Trucks', b_box, [('White', '#eeeeea', '#c8102e'), ('Blue', '#2457a6', '#f2f2f0'), ('Green', '#2e7d32', '#f2f2f0'), ('Red', '#c8102e', '#f2f2f0')]),
+]
+
+out = []
+for id, name, cat, fn, variants in FLEET:
+    v = V(id, variants[0][1], variants[0][2])
+    spec = fn(v)
+    finish(v, 'v_'+id)
+    spec.update(id=id, name=name, cat=cat, variants=[dict(name=n, paint=p, accent=a) for n, p, a in variants])
+    out.append(spec)
+
+json.dump(out, open('/home/claude/fleet/fleet.json', 'w'), indent=1)
+bpy.ops.export_scene.gltf(filepath='/home/claude/fleet/fleet.glb', export_format='GLB', export_apply=True)
+print('EXPORTED', len(out), 'types', sum(len(s['variants']) for s in out), 'vehicles')
