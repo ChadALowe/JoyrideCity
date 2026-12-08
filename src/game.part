@@ -620,7 +620,7 @@ function buildDepot(){
   }
 }
 let prng = 99; const rr = () => { prng = (prng*1664525 + 1013904223) >>> 0; return prng/4294967296; };
-const SMALL = FLEET.map((f,t) => ['mini','hatch','saloon','estate','taxi','transit','fourby','pickup','milk','post','sports','camper','fellrunner','komame'].includes(f.id) ? t : -1).filter(t => t >= 0);
+const SMALL = FLEET.map((f,t) => ['mini','hatch','saloon','estate','taxi','transit','fourby','pickup','milk','post','sports','camper','fellrunner','komame','qashqai','v90','picasso'].includes(f.id) ? t : -1).filter(t => t >= 0);
 function buildParked(){
   for (const p of Lo.parked){ const t = SMALL[Math.floor(rr()*SMALL.length)]; addParked(t*4 + Math.floor(rr()*4), p.x, p.z, p.hd); }
   for (const b of Lo.bays) if (rr() < 0.55){ const t = SMALL[Math.floor(rr()*SMALL.length)]; addParked(t*4 + Math.floor(rr()*4), b.x, b.z, rr() < 0.5 ? 0 : Math.PI); }

@@ -405,6 +405,50 @@ def b_peregrine(v):
         box(v, y, y+0.07, z, z+0.029, 0.94, 'Trim')
     return dict(spec, mass=300, power=1.97, vmax=54, frontGrip=3.05, rearGrip=2.60, steeringResponse=14)
 
+def b_qashqai(v):
+    # Tall compact crossover with a steep hatch and roof rails.
+    sections = [(-2.24, 0.79, 0.72), (-1.72, 0.89, 0.90), (-1.08, 0.94, 0.97),
+                (1.10, 0.93, 0.98), (1.72, 0.91, 0.91), (2.24, 0.77, 0.72)]
+    spec = car_from_sections(v, sections, 0.30, (0.83, 0.47, -0.82, -1.42, 0.97, 1.72, 1.60),
+                             2.67, 0.36, 0.25)
+    for side in (-1, 1):
+        box(v, -1.12, 0.68, 1.75, 1.80, 0.07, 'Trim', x=side*0.70)
+        box(v, -1.91, -1.85, 0.57, 0.83, 0.13, 'Tail', x=side*0.69)
+        box(v, 1.73, 1.79, 0.58, 0.82, 0.21, 'Head', x=side*0.61)
+        box(v, 1.91, 2.16, 0.34, 0.45, 0.14, 'Trim', x=side*0.66)
+    box(v, 2.16, 2.27, 0.36, 0.46, 1.10, 'Trim')
+    box(v, -2.27, -2.20, 0.51, 0.72, 1.24, 'Accent')
+    return dict(spec, mass=355, power=1.17, vmax=34)
+
+def b_v90(v):
+    # Long-roof estate with a low glasshouse and tall rear lamps.
+    P = dict(L=4.9, W=1.89, R=0.34, c=0.23, zf=0.61, zb=0.83, zk=0.84, H=1.53,
+             wb=0.28, at=0.42, re=0.9, rb=0.975, wbase=3.0, of=0.95, nose=0.32, pil=0.08)
+    spec, ywb, ywt, yrt, yrb, glass_width = car(v, P)
+    for side in (-1, 1):
+        box(v, yrt-0.04, ywt+0.04, 1.55, 1.60, 0.055, 'Trim', x=side*(glass_width/2-0.09))
+        box(v, -2.43, -2.38, 0.47, 0.82, 0.19, 'Tail', x=side*0.68)
+        box(v, 2.43, 2.51, 0.50, 0.76, 0.24, 'Head', x=side*0.61)
+        box(v, 2.39, 2.48, 0.28, 0.39, 0.17, 'Trim', x=side*0.67)
+    box(v, 2.37, 2.45, 0.32, 0.39, 1.05, 'Trim')
+    box(v, -2.48, -2.41, 0.40, 0.55, 1.34, 'Trim')
+    return dict(spec, mass=375, power=1.05, vmax=36)
+
+def b_picasso(v):
+    # One-box family MPV with a wide windscreen and a tall, airy cabin.
+    sections = [(-2.13, 0.78, 0.76), (-1.75, 0.89, 0.91), (-1.05, 0.92, 0.97),
+                (1.08, 0.90, 0.99), (1.64, 0.91, 0.94), (2.13, 0.79, 0.75)]
+    spec = car_from_sections(v, sections, 0.27, (1.28, 0.91, -0.91, -1.62, 0.98, 1.77, 1.58),
+                             2.68, 0.32, 0.23)
+    for side in (-1, 1):
+        box(v, -1.02, -0.93, 1.79, 1.83, 0.08, 'Trim', x=side*0.70)
+        box(v, -2.06, -2.00, 0.50, 0.79, 0.17, 'Tail', x=side*0.66)
+        box(v, 1.86, 1.91, 0.57, 0.79, 0.22, 'Head', x=side*0.59)
+        box(v, 1.88, 2.08, 0.36, 0.44, 0.12, 'Trim', x=side*0.69)
+    box(v, 2.06, 2.15, 0.39, 0.45, 1.02, 'Trim')
+    box(v, -2.16, -2.09, 0.40, 0.61, 1.34, 'Accent')
+    return dict(spec, mass=345, power=0.94, vmax=32)
+
 def b_4x4(v):
     P = dict(L=4.0, W=1.8, R=0.42, c=0.46, zf=1.0, zb=1.2, zk=1.2, H=2.0, wb=0.27, at=0.31, re=0.96, rb=0.985, wbase=2.4, of=0.75, nose=0.15, w=0.3, pil=0.06)
     s, ywb, ywt, yrt, yrb, Wg = car(v, P)
@@ -719,6 +763,15 @@ FLEET = [
  ('peregrine', 'Peregrine S', 'Cars', b_peregrine, [
      ('Rosso', '#cb2938', '#23252d'), ('Solar Yellow', '#eec042', '#25263a'),
      ('Cyan', '#35a7b9', '#222634'), ('Silver', '#c2cad0', '#a33846')]),
+ ('qashqai', 'Nissan Qashqai', 'Cars', b_qashqai, [
+     ('Arctic White', '#ecece8', '#3b4148'), ('Magnetic Blue', '#315778', '#202a34'),
+     ('Sunset Copper', '#b56140', '#2b2929'), ('Storm Grey', '#636c73', '#252b30')]),
+ ('v90', 'Volvo V90 Estate', 'Cars', b_v90, [
+     ('Crystal White', '#ecebe5', '#29323a'), ('Denim Blue', '#405978', '#252b33'),
+     ('Pine Green', '#345147', '#c5c4b9'), ('Osmium Grey', '#737a81', '#242b30')]),
+ ('picasso', 'Citroën Picasso', 'Cars', b_picasso, [
+     ('Almond Green', '#9ba88b', '#ddd5c2'), ('Bordeaux', '#743c4c', '#d3c9b8'),
+     ('Sky Blue', '#92bed0', '#3d464c'), ('Slate Silver', '#a8adb0', '#393f45')]),
 ]
 
 out = []
