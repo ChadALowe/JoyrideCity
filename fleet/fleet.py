@@ -1,4 +1,5 @@
-import bpy, bmesh, math, json, sys
+import bpy, bmesh, math, json
+from pathlib import Path
 
 def lin(c): return c/12.92 if c <= 0.04045 else ((c+0.055)/1.055)**2.4
 def hexc(h):
@@ -216,6 +217,96 @@ def b_sports(v):
     s, *_ = car(v, P)
     box(v, -L_ if False else -2.25, -2.0, 0.78, 0.84, 1.2, 'Paint')
     return dict(s, mass=300, power=1.25, vmax=40)
+
+def import_body(v, sections, clearance, cabin, wheelbase, radius, tyre, awd=False):
+    # Cross-sections run from rear to front with chamfered shoulders and sills.
+    verts = []
+    for y, half_width, top in sections:
+        ring = [(0.88, clearance), (1, clearance+0.12), (1, top-0.08), (0.85, top)]
+        verts.extend((x*half_width, y, z) for x, z in ring)
+        verts.extend((-x*half_width, y, z) for x, z in reversed(ring))
+    last = len(verts)-8
+    faces = [tuple(reversed(range(8))), tuple(range(last, last+8))]
+    for start in range(0, last, 8):
+        for i in range(8):
+            a, b = start+i, start+(i+1)%8
+            faces.append((a, b, b+8, a+8))
+    mk(v, verts, faces, 'Paint')
+
+    ywb, ywt, yrt, yrb, deck, height, cabin_width = cabin
+    greenhouse(v, ywb, ywt, yrt, yrb, deck, deck, height, cabin_width)
+    width = 2*max(section[1] for section in sections)
+    rear, front = sections[0][0], sections[-1][0]
+    axles = [axle(wheelbase/2, radius, width, tyre, steer=1, drive=int(awd)),
+             axle(-wheelbase/2, radius, width, tyre, drive=1)]
+    arches(v, axles, width)
+    for side in (-1, 1):
+        box(v, ywb-0.22, ywb-0.07, deck+0.045, deck+0.14, 0.22, 'Trim', x=side*(cabin_width/2+0.06))
+    box(v, front-0.015, front+0.045, clearance+0.08, clearance+0.19, 0.34, 'White')
+    box(v, rear-0.045, rear+0.015, clearance+0.09, clearance+0.20, 0.34, 'Yellow')
+    return dict(L=front-rear, W=width, H=height, axles=axles,
+                hull=[[rear, front, clearance, deck, width],
+                      [yrb, ywb, deck, height, cabin_width]])
+
+def b_kestrel(v):
+    # Low wedge, raised pop-up lamps and a broad rear light bar.
+    sections = [(-2.14, 0.75, 0.68), (-1.39, 0.87, 0.76), (-1.05, 0.84, 0.76),
+                (0.61, 0.83, 0.76), (1.28, 0.87, 0.64), (2.14, 0.73, 0.48)]
+    spec = import_body(v, sections, 0.17, (0.60, 0.03, -0.47, -1.35, 0.76, 1.15, 1.43),
+                       2.57, 0.30, 0.235)
+    box(v, 2.03, 2.16, 0.20, 0.255, 1.42, 'Accent')
+    box(v, 2.10, 2.15, 0.27, 0.36, 0.93, 'Trim')
+    for side in (-1, 1):
+        x = side*0.53
+        prof(v, [(1.50, 0.57), (1.89, 0.49), (1.89, 0.69), (1.77, 0.70)],
+             x-0.145, x+0.145, 'Paint')
+        box(v, 1.89, 1.914, 0.564, 0.668, 0.244, 'Head', x=x)
+    box(v, -2.16, -2.12, 0.46, 0.63, 1.27, 'Trim')
+    for side in (-1, 1):
+        box(v, -2.179, -2.15, 0.49, 0.60, 0.52, 'Tail', x=side*0.35)
+    box(v, -2.16, -1.94, 0.69, 0.75, 1.42, 'Accent')
+    return dict(spec, mass=275, power=1.36, vmax=42)
+
+def b_tsukimi(v):
+    # Rounded fastback with large rear haunches and a pedestal wing.
+    sections = [(-2.23, 0.78, 0.69), (-1.76, 0.95, 0.77), (-1.25, 0.96, 0.81),
+                (-0.68, 0.91, 0.81), (0.62, 0.86, 0.81), (1.32, 0.94, 0.71),
+                (1.87, 0.88, 0.63), (2.23, 0.73, 0.52)]
+    spec = import_body(v, sections, 0.18, (0.61, 0.01, -0.60, -1.42, 0.81, 1.23, 1.50),
+                       2.66, 0.32, 0.28)
+    box(v, 2.16, 2.245, 0.28, 0.42, 0.92, 'Trim')
+    for side in (-1, 1):
+        x = side*0.57
+        prof(v, [(1.76, 0.625), (2.235, 0.49), (2.24, 0.55), (1.91, 0.661)],
+             x-0.15, x+0.15, 'Head')
+        box(v, -2.08, -1.88, 0.70, 0.97, 0.085, 'Paint', x=x)
+        box(v, -2.245, -2.219, 0.44, 0.63, 0.45, 'Trim', x=side*0.48)
+        for offset in (-0.10, 0.10):
+            cyl(v, (side*0.48+offset, -2.253, 0.535), 0.071, 0.035, 'Tail', 'y', 10)
+    box(v, -2.20, -1.82, 0.96, 1.04, 1.66, 'Accent')
+    return dict(spec, mass=335, power=1.70, vmax=49)
+
+def b_aokaze(v):
+    # Squared-off all-wheel-drive coupe with a vented bonnet.
+    sections = [(-2.25, 0.83, 0.77), (-1.39, 0.92, 0.84), (-1.05, 0.90, 0.85),
+                (0.76, 0.88, 0.85), (1.38, 0.91, 0.78), (2.25, 0.83, 0.68)]
+    spec = import_body(v, sections, 0.21, (0.75, 0.18, -0.74, -1.37, 0.85, 1.36, 1.57),
+                       2.76, 0.33, 0.26, awd=True)
+    box(v, 2.235, 2.265, 0.49, 0.629, 1.48, 'Trim')
+    box(v, 2.20, 2.29, 0.21, 0.265, 1.58, 'Accent')
+    box(v, 2.235, 2.27, 0.34, 0.468, 0.84, 'Trim')
+    for side in (-1, 1):
+        x = side*0.57
+        box(v, 2.26, 2.283, 0.515, 0.615, 0.31, 'Head', x=x)
+        box(v, 2.26, 2.283, 0.52, 0.61, 0.075, 'Amber', x=side*0.755)
+        for y in (1.00, 1.14, 1.28):
+            z = 0.85-(y-0.76)*(0.07/0.62)
+            prof(v, [(y, z-0.03), (y+0.08, z-0.03), (y+0.08, z+0.005), (y, z+0.014)],
+                 side*0.31-0.13, side*0.31+0.13, 'Trim')
+        box(v, -2.272, -2.238, 0.54, 0.69, 0.48, 'Tail', x=x)
+        box(v, -2.287, -2.26, 0.55, 0.60, 0.12, 'White', x=side*0.43)
+    box(v, -2.20, -1.93, 0.77, 0.85, 1.54, 'Accent')
+    return dict(spec, mass=360, power=1.52, vmax=45)
 
 def b_4x4(v):
     P = dict(L=4.0, W=1.8, R=0.42, c=0.46, zf=1.0, zb=1.2, zk=1.2, H=2.0, wb=0.27, at=0.31, re=0.96, rb=0.985, wbase=2.4, of=0.75, nose=0.15, w=0.3, pil=0.06)
@@ -510,6 +601,15 @@ FLEET = [
  ('tractor', 'Farm Tractor', 'Farm & Bus', b_tractor, [('Green', '#2f8f3a', '#f2c500'), ('Red', '#c8102e', '#1b1c20'), ('Blue', '#2457a6', '#f2f2f0'), ('Orange', '#e8710a', '#1b1c20')]),
  ('bus', 'Double-Decker Bus', 'Farm & Bus', b_bus, [('London Red', '#d4121a', '#f2f2f0'), ('Country Green', '#2f7d3a', '#f0e6b8'), ('Seaside Blue', '#2a6bc8', '#f2f2f0'), ('Heritage Cream', '#efe3b4', '#c8102e')]),
  ('boxlorry', 'Delivery Lorry', 'Trucks', b_box, [('White', '#eeeeea', '#c8102e'), ('Blue', '#2457a6', '#f2f2f0'), ('Green', '#2e7d32', '#f2f2f0'), ('Red', '#c8102e', '#f2f2f0')]),
+ ('kestrel', 'Kestrel RS', 'Imports', b_kestrel, [
+     ('Jade', '#28a888', '#212e3b'), ('Chalk White', '#f1eee6', '#a92c45'),
+     ('Sunset Coral', '#ef6545', '#52323c'), ('Deep Violet', '#6551a6', '#d7a345')]),
+ ('tsukimi', 'Tsukimi GT', 'Imports', b_tsukimi, [
+     ('Mango Pearl', '#f4a23e', '#253043'), ('Wine Red', '#9e294c', '#301e30'),
+     ('Glacier Blue', '#85c5d6', '#2b4c72'), ('Carbon', '#33383e', '#b64539')]),
+ ('aokaze', 'Aokaze R', 'Imports', b_aokaze, [
+     ('Cobalt Blue', '#3663d8', '#2a303c'), ('Gunmetal', '#656a76', '#b8c2cb'),
+     ('Pearl White', '#ebedeb', '#416cc0'), ('Bronze', '#9e7047', '#2c2d34')]),
 ]
 
 out = []
@@ -520,6 +620,8 @@ for id, name, cat, fn, variants in FLEET:
     spec.update(id=id, name=name, cat=cat, variants=[dict(name=n, paint=p, accent=a) for n, p, a in variants])
     out.append(spec)
 
-json.dump(out, open('/home/claude/fleet/fleet.json', 'w'), indent=1)
-bpy.ops.export_scene.gltf(filepath='/home/claude/fleet/fleet.glb', export_format='GLB', export_apply=True)
+output_dir = Path(__file__).resolve().parent
+with (output_dir / 'fleet.json').open('w', encoding='utf-8') as output:
+    json.dump(out, output, indent=1)
+bpy.ops.export_scene.gltf(filepath=str(output_dir / 'fleet.glb'), export_format='GLB', export_apply=True)
 print('EXPORTED', len(out), 'types', sum(len(s['variants']) for s in out), 'vehicles')

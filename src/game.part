@@ -94,6 +94,11 @@ const Lo = makeLayout();
 const phys = createWorld(Lo);
 const SPECS = FLEET.map(f => ({ id:f.id, L:f.L, W:f.W }));
 const town = makeTown(SPECS, 26, 44);
+const fleetCount = FLEET.length * 4;
+const depotColumns = 10;
+const depotRows = Math.ceil(fleetCount / depotColumns);
+const bayWidth = (DEPOT.x1 - DEPOT.x0) / depotColumns;
+const bayDepth = (DEPOT.z1 - DEPOT.z0) / depotRows;
 const dummy = new THREE.Object3D();
 
 // ---------- painted ground: one big pixel texture for roads, pavements, gardens, car parks, canal ----------
@@ -152,7 +157,14 @@ const groundTex = (() => {
   }
   // depot yard (tarmac) + bays; supermarket bays
   RC(YARD.x0,YARD.z0,YARD.x1,YARD.z1,asph);
-  for (let q=0;q<=10;q++){ RC(DEPOT.x0+q*4.6-0.07, DEPOT.z0, DEPOT.x0+q*4.6+0.07, DEPOT.z1, '#e9e6d8'); RC(DEPOT.x0, DEPOT.z0+q*14.4-0.07, DEPOT.x1, DEPOT.z0+q*14.4+0.07, '#e9e6d8'); }
+  for (let col=0;col<=depotColumns;col++){
+    const x = DEPOT.x0 + col*bayWidth;
+    RC(x-0.07, DEPOT.z0, x+0.07, DEPOT.z1, '#e9e6d8');
+  }
+  for (let row=0;row<=depotRows;row++){
+    const z = DEPOT.z0 + row*bayDepth;
+    RC(DEPOT.x0, z-0.07, DEPOT.x1, z+0.07, '#e9e6d8');
+  }
   RC(YARD.x1-6,-4,YARD.x1-3,4,'#d9c25a');
   for (const b of Lo.bays){ RC(b.x-2.6,b.z-2.9,b.x-2.5,b.z+2.9,'#eceae0'); RC(b.x+2.5,b.z-2.9,b.x+2.6,b.z+2.9,'#eceae0'); }
   const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 1; return t;
@@ -553,7 +565,7 @@ function labelCar(){ if (active) nameEl.textContent = `${active.spec.name} · ${
 function markSel(){ document.querySelectorAll('.card').forEach((c, k) => c.classList.toggle('sel', k === curIdx)); }
 // garage / ◀ ▶: swap what you are driving (or, on foot, drop a new one in front of you and hop in)
 function selectVehicle(i){
-  curIdx = (i + FLEET.length*4) % (FLEET.length*4);
+  curIdx = (i + fleetCount) % fleetCount;
   let x = START.x, z = START.z, hd = START.hd;
   if (onFoot){ const p = walker.body.position; x = p.x + Math.sin(walker.face)*3.2; z = p.z + Math.cos(walker.face)*3.2; hd = walker.face; phys.world.removeBody(walker.body); }
   else if (active){
@@ -602,9 +614,9 @@ function addParked(i, x, z, hd){
   const e = { idx:i, spec, static:true, x, z, hd, group:g, body:addStaticBody(spec, x, z, hd, false), wheels:null, damage:0 }; e.body.entity = e; vehicles.push(e); return e;
 }
 function buildDepot(){
-  for (let i=0;i<FLEET.length*4;i++){
-    const col = i % 10, row = Math.floor(i/10);
-    addParked(i, DEPOT.x0 + 2.3 + col*4.6, DEPOT.z0 + 7.2 + row*14.4, 0);
+  for (let i=0;i<fleetCount;i++){
+    const col = i % depotColumns, row = Math.floor(i/depotColumns);
+    addParked(i, DEPOT.x0 + (col+0.5)*bayWidth, DEPOT.z0 + (row+0.5)*bayDepth, 0);
   }
 }
 let prng = 99; const rr = () => { prng = (prng*1664525 + 1013904223) >>> 0; return prng/4294967296; };
@@ -758,8 +770,9 @@ function beginGame(){ if(startEl.style.display==='none') return; goFull(); start
 startEl.addEventListener('click', beginGame);
 addEventListener('keydown', e=>{ if(startEl.style.display!=='none' && (e.code==='Enter'||e.code==='Space')){ e.preventDefault(); beginGame(); } }, true);
 
-// ---------- garage: pick any of the 100 ----------
+// ---------- garage ----------
 const gEl = document.getElementById('garage'), gGrid = document.getElementById('gGrid');
+document.querySelector('#gTabs [data-cat="All"]').textContent = `ALL ${fleetCount}`;
 const thumbScene = new THREE.Scene(); thumbScene.background = new THREE.Color(0x9fd0ee);
 thumbScene.add(new THREE.HemisphereLight(0xdfefff, 0x4a5a3a, 1.6));
 { const tl = new THREE.DirectionalLight(0xfff2d8, 2.2); tl.position.set(6,10,8); thumbScene.add(tl); }
@@ -782,7 +795,7 @@ function drawThumb(i, cv){
 let garageBuilt = false, queue = [];
 function buildGarage(){
   garageBuilt = true;
-  for (let i=0;i<FLEET.length*4;i++){
+  for (let i=0;i<fleetCount;i++){
     const spec = FLEET[i>>2], card = document.createElement('div');
     card.className = 'card'; card.dataset.cat = spec.cat;
     card.innerHTML = `<canvas width="${TW}" height="${TH}"></canvas><b>${spec.name}</b><span>${spec.variants[i&3].name}</span>`;

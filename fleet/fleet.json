@@ -1762,5 +1762,206 @@
     "accent": "#f2f2f0"
    }
   ]
+ },
+ {
+  "L": 4.28,
+  "W": 1.74,
+  "H": 1.15,
+  "axles": [
+   {
+    "y": 1.285,
+    "R": 0.3,
+    "x": 0.7925,
+    "w": 0.235,
+    "steer": 1,
+    "drive": 0
+   },
+   {
+    "y": -1.285,
+    "R": 0.3,
+    "x": 0.7925,
+    "w": 0.235,
+    "steer": 0,
+    "drive": 1
+   }
+  ],
+  "hull": [
+   [
+    -2.14,
+    2.14,
+    0.17,
+    0.76,
+    1.74
+   ],
+   [
+    -1.35,
+    0.6,
+    0.76,
+    1.15,
+    1.43
+   ]
+  ],
+  "mass": 275,
+  "power": 1.36,
+  "vmax": 42,
+  "id": "kestrel",
+  "name": "Kestrel RS",
+  "cat": "Imports",
+  "variants": [
+   {
+    "name": "Jade",
+    "paint": "#28a888",
+    "accent": "#212e3b"
+   },
+   {
+    "name": "Chalk White",
+    "paint": "#f1eee6",
+    "accent": "#a92c45"
+   },
+   {
+    "name": "Sunset Coral",
+    "paint": "#ef6545",
+    "accent": "#52323c"
+   },
+   {
+    "name": "Deep Violet",
+    "paint": "#6551a6",
+    "accent": "#d7a345"
+   }
+  ]
+ },
+ {
+  "L": 4.46,
+  "W": 1.92,
+  "H": 1.23,
+  "axles": [
+   {
+    "y": 1.33,
+    "R": 0.32,
+    "x": 0.86,
+    "w": 0.28,
+    "steer": 1,
+    "drive": 0
+   },
+   {
+    "y": -1.33,
+    "R": 0.32,
+    "x": 0.86,
+    "w": 0.28,
+    "steer": 0,
+    "drive": 1
+   }
+  ],
+  "hull": [
+   [
+    -2.23,
+    2.23,
+    0.18,
+    0.81,
+    1.92
+   ],
+   [
+    -1.42,
+    0.61,
+    0.81,
+    1.23,
+    1.5
+   ]
+  ],
+  "mass": 335,
+  "power": 1.7,
+  "vmax": 49,
+  "id": "tsukimi",
+  "name": "Tsukimi GT",
+  "cat": "Imports",
+  "variants": [
+   {
+    "name": "Mango Pearl",
+    "paint": "#f4a23e",
+    "accent": "#253043"
+   },
+   {
+    "name": "Wine Red",
+    "paint": "#9e294c",
+    "accent": "#301e30"
+   },
+   {
+    "name": "Glacier Blue",
+    "paint": "#85c5d6",
+    "accent": "#2b4c72"
+   },
+   {
+    "name": "Carbon",
+    "paint": "#33383e",
+    "accent": "#b64539"
+   }
+  ]
+ },
+ {
+  "L": 4.5,
+  "W": 1.84,
+  "H": 1.36,
+  "axles": [
+   {
+    "y": 1.38,
+    "R": 0.33,
+    "x": 0.8300000000000001,
+    "w": 0.26,
+    "steer": 1,
+    "drive": 1
+   },
+   {
+    "y": -1.38,
+    "R": 0.33,
+    "x": 0.8300000000000001,
+    "w": 0.26,
+    "steer": 0,
+    "drive": 1
+   }
+  ],
+  "hull": [
+   [
+    -2.25,
+    2.25,
+    0.21,
+    0.85,
+    1.84
+   ],
+   [
+    -1.37,
+    0.75,
+    0.85,
+    1.36,
+    1.57
+   ]
+  ],
+  "mass": 360,
+  "power": 1.52,
+  "vmax": 45,
+  "id": "aokaze",
+  "name": "Aokaze R",
+  "cat": "Imports",
+  "variants": [
+   {
+    "name": "Cobalt Blue",
+    "paint": "#3663d8",
+    "accent": "#2a303c"
+   },
+   {
+    "name": "Gunmetal",
+    "paint": "#656a76",
+    "accent": "#b8c2cb"
+   },
+   {
+    "name": "Pearl White",
+    "paint": "#ebedeb",
+    "accent": "#416cc0"
+   },
+   {
+    "name": "Bronze",
+    "paint": "#9e7047",
+    "accent": "#2c2d34"
+   }
+  ]
  }
 ]
