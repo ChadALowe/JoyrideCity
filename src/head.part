@@ -16,7 +16,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fc4e8;touch-action:n
 </head>
 <body>
 <style>
-#c{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+#c{position:fixed;left:0;top:0;image-rendering:pixelated;display:block}
 .hud{position:fixed;top:calc(10px + env(safe-area-inset-top));display:flex;gap:8px;align-items:center;font-size:10px;z-index:5}
 #hudL{left:calc(12px + env(safe-area-inset-left))}
 #hudR{right:calc(12px + env(safe-area-inset-right))}

@@ -41,7 +41,12 @@ function buildVenueInteriors(){
   for(const venue of VENUES){
     const room=new THREE.Group(), cafe=venue.id==='cafe';
     room.position.set(venue.ox,0,venue.oz);
-    const box=(x,y,z,w,h,d,color)=>wardrobePart(room,color,x,y,z,w,h,d);
+    const box=(x,y,z,w,h,d,color)=>{
+      const part=wardrobePart(room,color,x,y,z,w,h,d);
+      part.receiveShadow = y <= .02;
+      part.castShadow = y > .02;
+      return part;
+    };
     const fixture=(x,z,w,h,d,color)=>{
       box(x,h/2,z,w,h,d,color);
       const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2))});

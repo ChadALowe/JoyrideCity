@@ -16,7 +16,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fc4e8;touch-action:n
 </head>
 <body>
 <style>
-#c{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+#c{position:fixed;left:0;top:0;image-rendering:pixelated;display:block}
 .hud{position:fixed;top:calc(10px + env(safe-area-inset-top));display:flex;gap:8px;align-items:center;font-size:10px;z-index:5}
 #hudL{left:calc(12px + env(safe-area-inset-left))}
 #hudR{right:calc(12px + env(safe-area-inset-right))}
@@ -805,9 +805,13 @@ const postMat = new THREE.ShaderMaterial({
       float d = texture2D(tDepth, vUv).x;
       vec2 o[4]; o[0]=vec2(px.x,0.); o[1]=vec2(-px.x,0.); o[2]=vec2(0.,px.y); o[3]=vec2(0.,-px.y);
       float best = d; vec2 bo = vec2(0.);
-      for (int i=0;i<4;i++){ float n = texture2D(tDepth, vUv+o[i]).x; if (n < best){ best = n; bo = o[i]; } }
-      // ortho depth is linear: 0.004 ~ 0.8 world units in front of this pixel -> outline
-      if (on > .5 && d - best > 0.004 && texture2D(tColor, vUv+bo).a > 0.75){ c.rgb = mix(texture2D(tColor, vUv+bo).rgb * 0.12, vec3(0.04,0.05,0.09), 0.6); }
+      for (int i=0;i<4;i++){
+        float n = texture2D(tDepth, vUv+o[i]).x;
+        if (n < best){ best = n; bo = o[i]; }
+      }
+      // Keep a one-pixel silhouette and use the destination colour to avoid dark halos.
+      float edge = step(0.004, d - best) * step(0.75, texture2D(tColor, vUv+bo).a);
+      c.rgb = mix(c.rgb, c.rgb * 0.50, on * edge);
       gl_FragColor = c;
       #include <colorspace_fragment>
     }`,
@@ -819,17 +823,21 @@ let outlines = true;
 function setCam(){ camera.left = -FRUST*aspect/2; camera.right = FRUST*aspect/2; camera.top = FRUST/2; camera.bottom = -FRUST/2; camera.updateProjectionMatrix(); }
 function resize(){
   const dpr = window.devicePixelRatio || 1;
-  const devW = innerWidth*dpr, devH = innerHeight*dpr;
+  const devW = Math.floor(innerWidth*dpr), devH = Math.floor(innerHeight*dpr);
   const target = RES[resIdx];
   let w, h;
   if (!target){
     renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false);
+    canvas.style.left = canvas.style.top = '0px';
     canvas.style.width = innerWidth+'px'; canvas.style.height = innerHeight+'px';
     w = devW; h = devH;
   } else {
     const scale = Math.max(1, Math.round(devH/target)); // whole-number upscale
     w = Math.ceil(devW/scale); h = Math.ceil(devH/scale);
     renderer.setPixelRatio(1); renderer.setSize(w, h, false);
+    // Crop the oversized pixel grid at whole device pixels, including odd viewport widths.
+    canvas.style.left = (Math.floor((devW-w*scale)/2)/dpr)+'px';
+    canvas.style.top = (Math.floor((devH-h*scale)/2)/dpr)+'px';
     canvas.style.width = (w*scale/dpr)+'px'; canvas.style.height = (h*scale/dpr)+'px';
   }
   viewH = h;
@@ -864,7 +872,21 @@ sun.layers.enable(1);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024,1024);
 Object.assign(sun.shadow.camera, {left:-28,right:28,top:28,bottom:-28,near:1,far:120});
-sun.shadow.bias = -0.002;
+sun.shadow.bias = -0.0013;
+sun.shadow.normalBias = 0.065;
+const sunOffset = new THREE.Vector3(18,40,10);
+const shadowRight = new THREE.Vector3(0,1,0).cross(sunOffset).normalize();
+const shadowUp = new THREE.Vector3().crossVectors(sunOffset,shadowRight).normalize();
+const shadowCenter = new THREE.Vector3();
+function positionSun(target){
+  // Snap in the light's plane so shadows don't crawl with the camera.
+  const texel = (sun.shadow.camera.right-sun.shadow.camera.left)/sun.shadow.mapSize.x;
+  const snap = v => Math.round(v/texel)*texel-v;
+  shadowCenter.copy(target).addScaledVector(shadowRight,snap(target.dot(shadowRight)))
+    .addScaledVector(shadowUp,snap(target.dot(shadowUp)));
+  sun.target.position.copy(shadowCenter);
+  sun.position.copy(shadowCenter).add(sunOffset);
+}
 scene.add(sun, sun.target);
 
 const RECOVERY_BAY = {x:-53,z:0};
@@ -962,7 +984,11 @@ const groundTex = (() => {
     }
   }
   for (const b of Lo.bays){ RC(b.x-2.6,b.z-2.9,b.x-2.5,b.z+2.9,'#eceae0'); RC(b.x+2.5,b.z-2.9,b.x+2.6,b.z+2.9,'#eceae0'); }
-  const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 1; return t;
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestMipmapLinearFilter;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 })();
 {
   const g = new THREE.PlaneGeometry(SIZE, SIZE, SIZE/ELEM, SIZE/ELEM).rotateX(-Math.PI/2), p = g.attributes.position, uv = g.attributes.uv;
@@ -1009,13 +1035,28 @@ class GB {
   }
 }
 const vcMat = toon({ vertexColors:true });
-// see-through cut-away: buildings between the camera and the player dissolve in a pixel dither
-const cutU = { uFocus:{ value:new THREE.Vector3() }, uCR:{ value:new THREE.Vector3(1,0,0) }, uCU:{ value:new THREE.Vector3(0,1,0) }, uCD:{ value:new THREE.Vector3(0,0,1) }, uRad:{ value:30 } };
-vcMat.onBeforeCompile = sh => {
-  Object.assign(sh.uniforms, cutU);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed,1.0)).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP; uniform vec3 uFocus, uCR, uCU, uCD; uniform float uRad;').replace('void main() {','float bay2(vec2 a){ a = floor(a); return fract(a.x*.5 + a.y*a.y*.75); }\nfloat bay4(vec2 a){ return bay2(.5*a)*.25 + bay2(a); }\nvoid main() {\n vec3 q = vWP - uFocus; float sx = dot(q,uCR), sy = dot(q,uCU), dd = dot(q,uCD); float cd = (sx*sx*0.55 + sy*sy)/uRad;\n if (dd > 2.2 && cd < 1.0 && bay4(gl_FragCoord.xy) >= smoothstep(0.4,1.0,cd)*0.55) discard;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\n if (dd > 2.2 && cd < 1.0) gl_FragColor.a = 0.5;');
+// Cut a clean window through street geometry that sits in front of the player.
+const buildingMat = toon({vertexColors:true});
+const cutU = {
+  uFocus:{value:new THREE.Vector3()}, uCR:{value:new THREE.Vector3()},
+  uCU:{value:new THREE.Vector3()}, uCD:{value:new THREE.Vector3()}, uWindow:{value:new THREE.Vector2()},
+};
+buildingMat.onBeforeCompile = sh => {
+  Object.assign(sh.uniforms,cutU);
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed,1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+      varying vec3 vWP;
+      uniform vec3 uFocus, uCR, uCU, uCD;
+      uniform vec2 uWindow;
+    `)
+    .replace('void main() {', `void main() {
+      vec3 offset = vWP - uFocus;
+      vec2 aperture = vec2(dot(offset,uCR),dot(offset,uCU)) / uWindow;
+      if (dot(offset,uCD) > 2.2 && dot(aperture,aperture) < 1.0) discard;
+    `);
 };
 const GLASS = 0x35566d, WHITE = 0xf1efe6, DARK = 0x2a2c33;
 {
@@ -1041,7 +1082,7 @@ const ryOf = f => Math.atan2([1,0,-1,0][f], [0,1,0,-1][f]);
 
 // ---------- buildings ----------
 {
-  const gb = new GB();
+  let gb = new GB();
   const shade = (c, m) => { const o = new THREE.Color(c); o.multiplyScalar(m); return o.getHex(); };
   const win = (f, lx, y, w, h, z, col=GLASS) => { gb.box(...f(lx, y, z), w, h, 0.1, col, f.ry); };
   for (const h of Lo.houses){
@@ -1109,6 +1150,9 @@ const ryOf = f => Math.atan2([1,0,-1,0][f], [0,1,0,-1][f]);
     if (p.k !== 'wall') gb.box(p.x, y0 + p.h*0.55, p.z + p.hz, 0.4, 1.1, 0.1, 0x30333a);
   }
   { const c = castleParts().find(p => p.k === 'keep'); gb.box(c.x, CASTLE.H + c.h, c.z, 0.15, 2.6, 0.15, 0x333333); gb.box(c.x + 0.7, CASTLE.H + c.h + 1.5, c.z, 1.3, 0.9, 0.06, 0xd23a2e); }
+  // Large buildings cast street shadows. Their walls use the authored face colours.
+  gb.mesh(buildingMat).receiveShadow = false;
+  gb = new GB();
   // lamp posts, post boxes, phone boxes, bus shelters, signal poles, beacons
   for (const l of Lo.lamps){ gb.box(l.x, 0, l.z, 0.18, 4.2, 0.18, 0x3a3d44); gb.box(l.x - l.side*0.0, 4.1, l.z, 0.9, 0.14, 0.14, 0x3a3d44); gb.box(l.x, 4.0, l.z, 0.5, 0.18, 0.3, 0xffe9a8); }
   for (const f of Lo.furn){
@@ -1120,7 +1164,7 @@ const ryOf = f => Math.atan2([1,0,-1,0][f], [0,1,0,-1][f]);
     if (p.kind === 'beacon'){ for (let q=0;q<4;q++) gb.box(p.x, q*0.6, p.z, 0.16, 0.6, 0.16, q&1 ? 0x1b1b1f : 0xf1efe6); gb.box(p.x, 2.4, p.z, 0.5, 0.5, 0.5, 0xffb02e); }
     else { gb.box(p.x, 0, p.z, 0.2, 3.7, 0.2, 0x44474f); gb.box(p.x, 2.4, p.z, 0.5, 1.25, 0.4, 0x1a1b20, p.face); }
   }
-  gb.mesh(vcMat);
+  gb.mesh(vcMat).receiveShadow = false;
 }
 
 // ---------- traffic-light lamps (one little mesh per junction/axis/colour so each can switch) ----------
@@ -1536,7 +1580,8 @@ const teal = 0x31726e, plaster = 0xe5d8bd, brass = 0xdab378;
 
 function shopBox(x,y,z,w,h,d,color){
   const m = wardrobePart(shopMap,color,x,y,z,w,h,d);
-  m.receiveShadow = true;
+  m.receiveShadow = y < .04;
+  if (y < .04) m.castShadow = false;
   return m;
 }
 function shopFixture(x,z,w,h,d,color){
@@ -2098,7 +2143,7 @@ function placeCamera(t){
   const r = Math.round(t.dot(cR)/wpp)*wpp + jx, u = Math.round(t.dot(cU)/wpp)*wpp + jy, f = t.dot(cF);
   const p = new THREE.Vector3().addScaledVector(cR,r).addScaledVector(cU,u).addScaledVector(cF,f);
   camera.position.copy(p).addScaledVector(camDir, 80);
-  sun.position.set(t.x+18, t.y+40, t.z+10); sun.target.position.copy(t);
+  positionSun(t);
 }
 
 // ---------- main loop ----------
@@ -2225,7 +2270,10 @@ function frame(){
   else { const c = active.car.chassis; look.set(c.velocity.x, 0, c.velocity.z).multiplyScalar(0.32); if (look.length() > 6) look.setLength(6); look.add(c.position); }
   camTarget.lerp(look, Math.min(1, dt*(onFoot?6:3.5)));
   placeCamera(camTarget);
-  cutU.uFocus.value.set(focus.x, 1.0, focus.z); cutU.uCR.value.copy(cR); cutU.uCU.value.copy(cU); cutU.uCD.value.copy(camDir); cutU.uRad.value = onFoot ? 12 : 26 + (active.spec.L-4.5)*3;
+  cutU.uFocus.value.set(focus.x,onFoot ? focus.y+.35 : focus.y,focus.z);
+  cutU.uCR.value.copy(cR); cutU.uCU.value.copy(cU); cutU.uCD.value.copy(camDir);
+  const windowRadius = onFoot ? 1.45 : 0.8 + Math.max(active.spec.L,active.spec.W)*.52;
+  cutU.uWindow.value.set(windowRadius,windowRadius*.73);
   renderer.setRenderTarget(rt); renderer.render(scene, camera);
   renderer.setRenderTarget(null); renderer.render(postScene, postCam);
 }
@@ -3113,7 +3161,12 @@ function buildVenueInteriors(){
   for(const venue of VENUES){
     const room=new THREE.Group(), cafe=venue.id==='cafe';
     room.position.set(venue.ox,0,venue.oz);
-    const box=(x,y,z,w,h,d,color)=>wardrobePart(room,color,x,y,z,w,h,d);
+    const box=(x,y,z,w,h,d,color)=>{
+      const part=wardrobePart(room,color,x,y,z,w,h,d);
+      part.receiveShadow = y <= .02;
+      part.castShadow = y > .02;
+      return part;
+    };
     const fixture=(x,z,w,h,d,color)=>{
       box(x,h/2,z,w,h,d,color);
       const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2))});
