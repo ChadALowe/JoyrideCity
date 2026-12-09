@@ -564,63 +564,131 @@ def family_spec(body, cabin, axles, width, height, sill, mass, power, vmax):
 
 
 def b_auditt(v):
-    # Rounded 8N TT coupe: compact overhangs, low arch shoulders and a bubble roof.
-    width, height, sill = 1.764, 1.346, 0.285
-    rear, front = -2.0205, 2.0205
-    body = [(rear, .68, .79), (-1.94, .76, .855), (-1.65, .827, .91),
-            (-1.22, .864, .925), (-.67, .876, .91), (.48, .87, .89),
-            (1.18, .846, .885), (1.62, .802, .87), (1.91, .735, .83),
-            (front, .63, .75)]
-    cabin = [(-1.56, .64, .906, .595, .962), (-1.39, .69, .913, .635, 1.105),
-             (-1.14, .704, .909, .648, 1.208), (-.78, .707, .899, .649, 1.295),
-             (-.36, .706, .891, .648, 1.338), (.05, .699, .885, .642, height),
-             (.43, .69, .878, .631, 1.318), (.70, .681, .874, .619, 1.238),
-             (.96, .668, .864, .605, 1.106), (1.18, .646, .843, .578, .961)]
-    axles = family_body(v, body, sill, width, (1.197, -1.231), .322, .225, 0.0, awd=True)
-    family_cabin(v, cabin, [(-1.42, -1.10, .18, .82), (-1.00, .91, .14, .83)],
-                 (-1.49, -1.13), (.96, 1.20))
-    family_side_trim(v, body, (-.30,), (.88, 1.02))
+    # 8N Coupé. The belt stays nearly level between two pronounced fender arches.
+    length, width, height = 4.041, 1.764, 1.346
+    rear, front = -length / 2, length / 2
+    front_axle, rear_axle, radius, sill = 1.197, -1.231, .321, .195
+    axles = [axle(front_axle, radius, width - .10, .225, steer=1, drive=1),
+             axle(rear_axle, radius, width - .10, .225, drive=1)]
+    body = [(rear, .775, .780), (-1.90, .818, .844), (-1.63, .858, .876),
+            (-1.23, .866, .885), (-.79, .851, .873), (.56, .851, .849),
+            (1.20, .867, .841), (1.58, .856, .816), (1.86, .818, .775),
+            (front, .766, .704)]
+    stations = {row[0] for row in body}
+    arch_stations = set()
+    for center in (rear_axle, front_axle):
+        for step in range(13):
+            angle = math.pi * step / 12
+            y = center - .36 * math.cos(angle)
+            arch_stations.add(y)
+        stations.update((center - .361, center + .361))
+    stations.update(arch_stations)
 
-    # Rounded grille and swept-back headlamp housings of the first-generation TT.
-    fascia(v, front + .018, [(-.36, .77), (.36, .77), (.405, .704),
-                             (.335, .555), (-.335, .555), (-.405, .704)], 'Chrome')
-    fascia(v, front + .045, [(-.325, .744), (.325, .744), (.362, .694),
-                             (.305, .584), (-.305, .584), (-.362, .694)], 'Trim')
-    for x in (-.085, -.028, .028, .085):
-        cyl(v, (x, front + .075, .701), .039, .012, 'Chrome', 'y', 16)
-        cyl(v, (x, front + .083, .701), .028, .009, 'Trim', 'y', 16)
+    rings = []
+    for y in sorted(stations):
+        half, belt = section_at(body, y)
+        arch_distance = min(abs(y - center) for center in (rear_axle, front_axle))
+        in_arch = arch_distance <= .36 + 1e-8
+        edge = radius + math.sqrt(max(0, .36**2 - arch_distance**2)) if in_arch else sill
+        flare = .015 if in_arch else 0
+        # Sweep bumper corners back into the sides, and round the fender shoulders.
+        sweep = math.copysign(.19 * (abs(y) / front)**7, y)
+        side = [(half*.92, edge, .93), (half+flare, edge+.016, 1),
+                (half+flare, max(edge+.028, belt-.14), 1),
+                (half*.965, belt-.055, .95), (half*.84, belt, .71),
+                (half*.58, belt+.016, .34), (0, belt+.024, 0)]
+        half_ring = [(x, y-sweep*curve, z) for x, z, curve in side]
+        rings.append([(-x, yy, z) for x, yy, z in half_ring[:-1]] + half_ring[::-1])
+    loft(v, rings, 'Paint')
+    box(v, -1.73, 1.72, sill, .25, 1.17, 'Trim')
+
+    # Each station runs from the rear hatch to the foot of the windscreen.
+    # Dedicated glazing faces keep the curved glass flush with the roof.
+    cabin = [(-1.69, .65, .861, .56, .892), (-1.51, .70, .871, .55, 1.014),
+             (-1.28, .72, .875, .54, 1.142), (-.97, .727, .870, .535, 1.251),
+             (-.65, .729, .860, .53, 1.319), (-.27, .726, .853, .528, height),
+             (.09, .720, .847, .53, 1.337), (.39, .711, .844, .534, 1.295),
+             (.66, .701, .843, .54, 1.206), (.90, .685, .840, .55, 1.073),
+             (1.14, .66, .833, .57, .908), (1.23, .643, .830, .57, .860)]
+    roof_rings = []
+    for i, (y, base, belt, crown, top) in enumerate(cabin):
+        # Pull the window corners into the A- and C-pillars.
+        lower = .09 if 2 < i < 9 else .19
+        upper = .89 if 2 < i < 9 else .69
+        def glass_edge(t):
+            return (base + (crown - base)*t + .026*math.sin(math.pi*t),
+                    y, belt + (top-.045-belt)*t)
+        half_ring = [(base, y, belt), glass_edge(lower), glass_edge(upper),
+                     (crown, y, top-.045), (crown*.81, y, top-.009), (0, y, top)]
+        roof_rings.append([(-x, yy, z) for x, yy, z in half_ring[:-1]] + half_ring[::-1])
+    roof = loft(v, roof_rings, 'Paint')
+    roof.data.materials.append(v.mat('Glass'))
+    for segment in range(len(cabin)-1):
+        if 2 <= segment <= 8:
+            for band in (1, 8):
+                roof.data.polygons[2 + segment*11 + band].material_index = 1
+        if 0 < segment < 4 or 7 <= segment < 11:
+            for band in (3, 4, 5, 6):
+                roof.data.polygons[2 + segment*11 + band].material_index = 1
+    family_side_trim(v, body, (-.55,), (.91, .97))
     for side in (-1, 1):
-        skin(v, [(side*.405, 2.034, .72), (side*.63, 2.025, .70),
-                 (side*.75, 1.82, .79), (side*.67, 1.77, .87),
-                 (side*.48, 1.90, .84)], (0, .015, .025), 'Trim')
-        skin(v, [(side*.43, 2.041, .73), (side*.61, 2.034, .72),
-                 (side*.72, 1.83, .80), (side*.65, 1.80, .85),
-                 (side*.49, 1.91, .83)], (0, .012, .018), 'Glass')
-        cyl(v, (side*.55, 2.048, .76), .044, .012, 'Head', 'y', 12)
-        box(v, front+.02, front+.04, .50, .56, .21, 'Trim', x=side*.57)
-        # Twin chrome exhausts sit below the bumper.
-        cyl(v, (side * .58, rear - .008, .283), .072, .11, 'Chrome', 'y', 16)
+        box(v, .85, .97, .854, .94, .16, 'Trim', x=side*.78)
+        a, b = roof_rings[3], roof_rings[4]
+        lo, hi = (1, 2) if side < 0 else (9, 8)
+        points = []
+        for index, fraction in ((lo,.83), (lo,.95), (hi,.70), (hi,.58)):
+            point = tuple(x+(y-x)*fraction for x,y in zip(a[index], b[index]))
+            points.append((point[0]+side*.005, *point[1:]))
+        skin(v, points, (side*.01, 0, 0), 'Trim')
 
-    # Rear lamps wrap the rounded corners of the hatch.
-    mirror_fascia(v, -1.997, [(.40, .794), (.69, .813), (.735, .762),
-                              (.67, .674), (.43, .682)], 'Trim')
-    mirror_fascia(v, -2.025, [(.438, .779), (.681, .795), (.697, .754),
-                              (.646, .701), (.455, .708)], 'Tail')
+    # The horizontal grille and separate lower intakes define the early 8N nose.
+    fascia(v, front+.014, [(-.40,.687), (-.365,.753), (.365,.753), (.40,.687),
+                           (.346,.554), (-.346,.554)], 'Chrome')
+    fascia(v, front+.022, [(-.377,.684), (-.35,.735), (.35,.735), (.377,.684),
+                           (.331,.574), (-.331,.574)], 'Trim')
+    for z in (.602, .633, .664, .695):
+        box(v, front+.019, front+.029, z, z+.009, .66, 'Grey')
+    for x in (-.081, -.027, .027, .081):
+        bpy.ops.mesh.primitive_torus_add(major_segments=12, minor_segments=4,
+                                        location=(x, front+.039, .669), rotation=(math.pi/2, 0, 0),
+                                        major_radius=.036, minor_radius=.0045)
+        badge = bpy.context.object
+        badge.data.materials.append(v.mat('Chrome'))
+        v.o.append(badge)
+    box(v, front, front+.021, .423, .511, .43, 'White')
+    box(v, front-.003, front+.014, .245, .367, .66, 'Trim')
+    box(v, rear-.023, rear+.001, .482, .585, .46, 'Yellow')
 
-    box(v, front - .018, front + .042, .39, .465, 1.55, 'Trim')
-    box(v, front + .043, front + .066, .402, .451, .41, 'White')
-    box(v, rear - .016, rear + .025, .39, .46, 1.55, 'Trim')
-    box(v, rear - .022, rear + .026, .465, .49, .43, 'Chrome')
-    # Small hatch lip spoiler on two short pedestals.
     for side in (-1, 1):
-        box(v, -1.83, -1.75, .918, .977, .075, 'Trim', x=side * .43)
-    box(v, -1.90, -1.75, .969, 1.012, 1.31, 'Paint')
-    box(v, -1.906, -1.755, .963, .978, 1.34, 'Trim')
-    # Circular aluminium fuel cap on the right side of the rear deck.
-    cyl(v, (.70, -1.62, .946), .098, .018, 'Trim', 'z', 24)
-    cyl(v, (.70, -1.62, .959), .078, .010, 'Chrome', 'z', 24)
-    cyl(v, (.70, -1.62, .966), .058, .006, 'Grey', 'z', 24)
-    return family_spec(body, cabin, axles, width, height, sill, 350, 1.52, 43)
+        def lamp(points, material, direction):
+            skin(v, [(side*x, y, z) for x, y, z in points], (0, direction*.026, .014), material)
+        lamp([(.412,2.031,.717), (.63,1.992,.671), (.776,1.835,.706),
+              (.741,1.793,.796), (.57,1.864,.814), (.442,1.963,.769)], 'Glass', 1)
+        lamp([(.442,2.035,.716), (.55,2.015,.694), (.603,1.961,.759),
+              (.493,1.986,.775)], 'White', 1)
+        lamp([(.576,2.01,.689), (.635,1.99,.68), (.708,1.919,.704),
+              (.65,1.942,.713)], 'Amber', 1)
+        lamp([(.385,-2.036,.667), (.555,-2.023,.648), (.764,-1.894,.665),
+              (.80,-1.821,.753), (.671,-1.920,.807), (.427,-2.026,.776)], 'Tail', -1)
+        lamp([(.415,-2.044,.686), (.556,-2.031,.670), (.685,-1.963,.683),
+              (.573,-2.027,.698)], 'Grey', -1)
+        lamp([(.385,1.989,.273), (.63,1.910,.267), (.73,1.858,.326),
+              (.634,1.925,.372), (.398,1.992,.365)], 'Trim', 1)
+        cyl(v, (side*.52, rear+.107, .242), .059, .16, 'Chrome', 'y', 16)
+        cyl(v, (side*.52, rear+.024, .242), .044, .009, 'Trim', 'y', 16)
+
+    # The recall spoiler is a short integrated lip across the tail.
+    spoiler = [(-1.979, .60, .817), (-1.944, .655, .908),
+               (-1.855, .669, .907), (-1.755, .66, .842)]
+    loft(v, [[(-w,y,z-.035), (w,y,z-.035), (w,y,z), (-w,y,z)]
+             for y,w,z in spoiler], 'Paint')
+    cap_rotation = (0, math.radians(26), 0)
+    cyl(v, (.749,-1.45,.887), .101, .018, 'Trim', seg=24, rot=cap_rotation)
+    cyl(v, (.755,-1.45,.899), .089, .012, 'Chrome', seg=24, rot=cap_rotation)
+    cyl(v, (.760,-1.45,.908), .066, .007, 'Grey', seg=24, rot=cap_rotation)
+    return dict(L=length, W=width, H=height, axles=axles, mass=350, power=1.52, vmax=43,
+                hull=[[rear+.04, front-.04, sill, .85, width-.065],
+                      [-1.47, .99, .85, height, 1.34]])
 
 
 def b_qashqai(v):
