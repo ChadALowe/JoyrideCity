@@ -169,6 +169,7 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
   <div id="recoveryBar"><button id="careerMapBtn" aria-keyshortcuts="B">Map · B</button><button id="dispatchBtn" aria-keyshortcuts="J" aria-controls="recoveryJob" aria-expanded="false">Jobs · J</button><span id="recoveryCash"></span><span id="timeHud"></span><button id="repairBtn" hidden>Repair · £25</button></div>
 </div>
 <style>
+#careerSheet .safehouseActions button{min-height:44px;min-width:48px}
 #careerSheet .marketControls{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 #careerSheet .marketControls button,#careerSheet button.marketBack{min-height:44px;min-width:44px;margin:0}
 #careerSheet .marketControls span{white-space:nowrap;padding:0 3px}
@@ -806,6 +807,7 @@ const CAREER_ROUTES = [
 ];
 CAREER_ROUTES.push(...missionRoutes);
 const VENUES=[
+  {id:'safehouse',name:'Toll End Safehouse',paint:0x627777,ox:414,oz:300},
   {id:'workshop',name:'Hurst Works',contact:'Ravi · Mechanic',paint:0x548586,ox:338,oz:300},
   {id:'cafe',name:'Canal Cup',contact:'Jo · Café owner',paint:0xb46843,ox:376,oz:300},
 ];
@@ -1556,6 +1558,129 @@ function addStreetMarketDispatch(){
   }
 }
 
+const SAFEHOUSE_CAPACITY=48;
+function loadSafehouse(saved){
+  let room=SAFEHOUSE_CAPACITY;
+  const stash={};
+  for(const good of MARKET_GOODS){
+    const amount=saved?.stash?.[good.id];
+    stash[good.id]=Number.isInteger(amount) ? Math.max(0,Math.min(amount,room)) : 0;
+    room-=stash[good.id];
+  }
+  const clock=saved?.checkpoint?.clock;
+  const checkpoint=Number.isFinite(clock) && clock>=0 && clock<1 ? {clock} : null;
+  return {stash,checkpoint};
+}
+const safehouseData=()=>wardrobe.career.safehouse;
+function safehouseVenue(){ return VENUES.find(v=>v.id==='safehouse'); }
+function atSafehouse(){ return venueInside?.id==='safehouse'; }
+function stashCount(){ return Object.values(safehouseData().stash).reduce((total,count)=>total+count,0); }
+function safehouseStashLimits(id){
+  const stash=safehouseData().stash,cargo=streetMarket().cargo;
+  return {store:Math.min(cargo[id],SAFEHOUSE_CAPACITY-stashCount()),
+    take:Math.min(stash[id],MARKET_LIMIT-marketCargoCount())};
+}
+function transferStash(id,direction,count){
+  if(!atSafehouse() || careerView!=='safehouse' || !MARKET_GOODS.some(g=>g.id===id)) return false;
+  if(direction!=='store' && direction!=='take') return false;
+  if(!Number.isInteger(count) || count<1 || count>safehouseStashLimits(id)[direction]) return false;
+  const stash=safehouseData().stash,cargo=streetMarket().cargo;
+  const change=direction==='store'?count:-count;
+  stash[id]+=change; cargo[id]-=change;
+  if(!saveWardrobe()){
+    stash[id]-=change; cargo[id]+=change; toast('SAVE UNAVAILABLE'); return false;
+  }
+  return true;
+}
+
+function saveAtSafehouse(){
+  if(!atSafehouse() || trial) return;
+  const data=safehouseData(), old=data.checkpoint;
+  data.checkpoint={clock:dayClock};
+  if(!saveWardrobe()){
+    data.checkpoint=old; toast('SAVE UNAVAILABLE'); return;
+  }
+  toast('GAME SAVED AT THE SAFEHOUSE');
+}
+function restAtSafehouse(){
+  if(!atSafehouse() || trial) return;
+  health=100; recoverTime=0;
+  const evening=missionKeepsEvening();
+  if(!evening) dayClock=(dayClock+.25)%1;
+  toast(evening?'RESTED · HEALTH RESTORED':'RESTED · SIX HOURS LATER');
+  showSafehouse();
+}
+function showSafehouse(updated=null){
+  if(!atSafehouse() || !careerModal('Toll End Safehouse','safehouse')) return;
+  const menu=careerRow('Home',wardrobe.career.job || wardrobe.recovery.phase
+    ? 'Saving keeps your job checkpoint. It takes priority when you reload.'
+    : 'Save here to return to this room on your next visit.');
+  menu.classList.add('safehouseActions');
+  careerButton(menu,'Save game',saveAtSafehouse,!!trial);
+  careerButton(menu,'Rest',restAtSafehouse,!!trial);
+  careerButton(menu,'Wardrobe',showSafehouseWardrobe);
+  if(trial) careerRow('Time trial active','Finish or cancel the trial before resting or setting a home checkpoint.');
+  careerRow(`Stash ${stashCount()}/${SAFEHOUSE_CAPACITY} · Bag ${marketCargoCount()}/${MARKET_LIMIT}`,
+    'Stored goods stay here when you travel. Police confiscate only what you carry.');
+  let updatedRow;
+  for(const good of MARKET_GOODS){
+    const row=careerRow(good.name,`Bag ${streetMarket().cargo[good.id]} · Stash ${safehouseData().stash[good.id]}`);
+    row.classList.add('safehouseActions');
+    const limits=safehouseStashLimits(good.id);
+    for(const [direction,verb] of [['store','Store'],['take','Take']]){
+      const transfer=count=>{ if(transferStash(good.id,direction,count)) showSafehouse(good.id); };
+      careerButton(row,`${verb} 1`,()=>transfer(1),!limits[direction]);
+      if(limits[direction]>1) careerButton(row,`${verb} ${limits[direction]}`,()=>transfer(limits[direction]));
+    }
+    if(updated===good.id) updatedRow=row;
+  }
+  if(updatedRow){
+    updatedRow.scrollIntoView({block:'nearest',behavior:'instant'});
+    updatedRow.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+  }
+  addMissionsAtVenue(venueInside);
+}
+function showSafehouseWardrobe(){
+  if(!atSafehouse() || !careerModal('Safehouse Wardrobe','safehouse')) return;
+  const row=careerRow('Your clothes','Try on and wear the items you already own.');
+  row.classList.add('safehouseActions');
+  for(const [category,slot] of Object.entries(CLOTHING_SLOTS)){
+    careerButton(row,slot.label,()=>{closeCareerPanel();openWardrobe(category);});
+  }
+  careerButton(row,'Back to room',()=>showSafehouse());
+}
+function restoreSafehouseCheckpoint(){
+  const checkpoint=safehouseData().checkpoint, venue=safehouseVenue();
+  if(!checkpoint || !venue?.house || wardrobe.recovery.phase || wardrobe.career.job) return false;
+  if(!missionKeepsEvening()) dayClock=checkpoint.clock;
+  const door=venueDoor(venue);
+  const candidates=[6,-6,11,-11,16].map(dx=>({x:door.x+dx,z:door.z+1.7}));
+  const berth=candidates.find(p=>vehicles.every(e=>e===active || distanceTo(vehPos(e),p)>4.5));
+  if(berth) resetCar(player,berth.x,berth.z,Math.PI/2);
+  active=null; player=null;
+  phys.world.addBody(walker.body);
+  setMode(true);
+  enterVenue(venue);
+  return true;
+}
+
+function furnishSafehouse(box,fixture){
+  // Desk and storage cabinet at the back, with the walkway clear from the door.
+  fixture(0,3.23,2.7,.82,.78,0x624634);
+  box(0,.88,3.23,2.82,.12,.92,0xa17a54);
+  box(-.74,1.03,3.09,.36,.18,.28,0x727c75);
+  fixture(-4.14,2.79,1.42,1.8,.87,0x495858);
+  for(const y of [.46,.98,1.49]) box(-4.14,y,2.32,1.28,.043,.047,0xb39a6b);
+  fixture(3.94,1.9,2.07,.45,2.9,0x75523e);
+  box(3.94,.54,1.83,1.97,.23,2.78,0xd2b997);
+  box(3.94,.69,2.82,1.58,.11,.55,0xf3e3c5);
+  box(3.94,.69,1.33,1.95,.09,1.5,0x586e76);
+  fixture(4.47,-2.55,1.52,1.92,.69,0x704b3d);
+  box(4.47,1.03,-2.92,.06,.14,.051,0xc8a26d);
+  box(0,.019,-.47,3.3,.031,4.5,0x576868);
+  for(const x of [-1.46,1.46]) box(x,.039,-.47,.055,.012,4.32,0xd1ab72);
+}
+
 // Keep item IDs stable: saved outfits refer to them.
 const CLOTHING_SLOTS = {
   jeans: { label:'Jeans', sign:'Denim', starter:'starter-jeans' },
@@ -1598,7 +1723,8 @@ function loadWardrobe(){
 
 const wardrobe = loadWardrobe();
 function saveWardrobe(){
-  try { localStorage.setItem(WARDROBE_KEY, JSON.stringify(wardrobe)); } catch (_) {}
+  try { localStorage.setItem(WARDROBE_KEY, JSON.stringify(wardrobe)); return true; }
+  catch (_) { return false; }
 }
 
 // Parts use one shared cube. Garments can be rebuilt without leaking geometry.
@@ -2094,7 +2220,7 @@ function openWardrobe(category){
   shopOverlayEl.setAttribute('aria-hidden','false');
   shopTitleEl.textContent = CLOTHING_SLOTS[category].label;
   shopItemsEl.replaceChildren();
-  for (const item of CLOTHING.filter(item => item.category === category)){
+  for (const item of CLOTHING.filter(item => item.category === category && (!atSafehouse() || wardrobe.owned.includes(item.id)))){
     const button = document.createElement('button');
     button.className = 'shopItem';
     button.dataset.item = item.id;
@@ -2116,7 +2242,7 @@ shopEquip.addEventListener('click',() => {
   if (!shopPanelOpen || shopEquip.disabled) return;
   const {id,price} = fittingItem;
   if (!wardrobe.owned.includes(id)){
-    if (wardrobe.credits < price) return;
+    if (atSafehouse() || wardrobe.credits < price) return;
     wardrobe.credits -= price;
     wardrobe.owned.push(id);
   }
@@ -2151,7 +2277,10 @@ function act(){
   const crew=nearbyCrew();
   if (crew){ showCrew(crew); return; }
   const venue=nearbyVenue();
-  if (venue){ enterVenue(venue); return; }
+  if (venue){
+    if(venue.id==='safehouse' && report?.state==='pursuit'){toast('SAFEHOUSE LOCKED DURING A PURSUIT'); return;}
+    enterVenue(venue); return;
+  }
   if (findExteriorStore()){ enterClothingShop(); return; }
   if (distanceTo(walker.body.position,CAREER_DESK)<2.8){ handleJobs(); return; }
   const t=findTarget(); if (t) enterVehicle(t); else toast('NO VEHICLE NEAR');
@@ -2484,10 +2613,10 @@ function frame(){
       const exit=distanceTo(wp,venueEntry())<2.15;
       const counter={x:venueInside.ox,z:venueInside.oz+2};
       const near=distanceTo(wp,counter)<2.4;
-      actBtn.textContent=exit?'EXIT':near?'TALK':'WALK';
+      actBtn.textContent=exit?'EXIT':near?(atSafehouse()?'USE':'TALK'):'WALK';
       actBtn.classList.toggle('dim',!exit&&!near);arrow.visible=near;
       if(near) arrow.position.set(counter.x,2.9,counter.z);
-      shopHintEl.textContent=exit?'PRESS F TO LEAVE':near?'PRESS F TO TALK':'WALK TO THE COUNTER';
+      shopHintEl.textContent=exit?'PRESS F TO LEAVE':atSafehouse()?(near?'PRESS F TO USE SAFEHOUSE':'WALK TO THE DESK'):near?'PRESS F TO TALK':'WALK TO THE COUNTER';
     } else if (inShop){
       const t=findStoreTarget(); actBtn.textContent=t?(t.kind==='exit'?'EXIT SHOP':'BROWSE'):'WALK'; actBtn.classList.toggle('dim',!t);
       if (t){ arrow.visible=true; arrow.position.set(t.x,2.85+Math.sin(performance.now()/180)*0.15,t.z); arrow.rotation.y+=dt*3; nameEl.textContent=`THREADS · ${t.name}`; shopHintEl.textContent=t.kind==='exit'?'PRESS F TO LEAVE THREADS':`PRESS F TO BROWSE ${t.name.toUpperCase()}`; }
@@ -2931,6 +3060,7 @@ function loadCareer(saved,recovery){
     missions:loadMissionState(saved?.missions,saved,validJob ? job : null,recovery),
     crews:loadCrews(saved?.crews),
     market:loadStreetMarket(saved?.market),
+    safehouse:loadSafehouse(saved?.safehouse),
     best: saved?.best && typeof saved.best==='object' ? saved.best : {} };
 }
 function fleetIndex(id,variant=0){ return FLEET.findIndex(spec=>spec.id===id)*4+variant; }
@@ -3421,8 +3551,10 @@ const daySun = new THREE.Color(0xffefdc), eveningSun = new THREE.Color(0xffc390)
 function prepareVenueSites(){
   const works=Lo.houses.find(h=>h.kind==='shed' && h.f===3);
   const cafe=Lo.houses.find(h=>h.kind==='house' && h.f===1 && h.z>58 && h.x>15);
+  const safehouse=Lo.houses.find(h=>h.kind==='house' && h.f===1 && h.z<-38 && h.z>-50 && h.x<0);
+  const sites={workshop:works,cafe,safehouse};
   for(const venue of VENUES){
-    const house=venue.id==='workshop'?works:cafe;
+    const house=sites[venue.id];
     if (!house) continue;
     house.venue=venue;
     venue.house=house;
@@ -3454,7 +3586,7 @@ function venueEntry(){ return venueInside ? {x:venueInside.ox,z:venueInside.oz-3
 
 function buildVenueInteriors(){
   for(const venue of VENUES){
-    const room=new THREE.Group(), cafe=venue.id==='cafe';
+    const room=new THREE.Group(), cafe=venue.id==='cafe', safehouse=venue.id==='safehouse';
     room.position.set(venue.ox,0,venue.oz);
     const box=(x,y,z,w,h,d,color)=>{
       const part=wardrobePart(room,color,x,y,z,w,h,d);
@@ -3467,16 +3599,19 @@ function buildVenueInteriors(){
       const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2))});
       body.position.set(venue.ox+x,h/2,venue.oz+z);phys.world.addBody(body);
     };
-    box(0,-.085,0,12,.17,9,cafe?0xb28a60:0x697a81);
-    for(let n=-5;n<=5;n++) box(n,.006,0,.028,.012,8.8,cafe?0x80593a:0x495960);
+    box(0,-.085,0,12,.17,9,cafe||safehouse?0xb28a60:0x697a81);
+    for(let n=-5;n<=5;n++) box(n,.006,0,.028,.012,8.8,cafe||safehouse?0x80593a:0x495960);
     fixture(0,4.4,12,3.2,.2,0xd8d0b9);
     fixture(5.9,0,.2,3.2,9,0xd8d0b9);
     fixture(-5.9,0,.2,.3,9,0x344147);
     fixture(0,-4.4,12,.3,.2,0x344147);
     box(0,.46,4.25,11.8,.9,.06,venue.paint);
-    fixture(0,3.3,4.3,1.05,.86,venue.paint);
-    box(0,1.12,3.3,4.5,.13,1.02,cafe?0x674530:0x2b3840);
-    if(cafe){
+    if(!safehouse){
+      fixture(0,3.3,4.3,1.05,.86,venue.paint);
+      box(0,1.12,3.3,4.5,.13,1.02,cafe?0x674530:0x2b3840);
+    }
+    if(safehouse) furnishSafehouse(box,fixture);
+    else if(cafe){
       for(const x of [-3.75,3.75]){
         for(const z of [-1.7,1.2]){
           fixture(x,z,1.38,.86,.96,0x6e513d);
@@ -3498,9 +3633,11 @@ function buildVenueInteriors(){
         room.add(car);
       }
     }
-    const rig=makeOutfitRig();
-    fitOutfit(rig,{jeans:cafe?'denim-black':'starter-jeans',tops:cafe?'top-cream':'top-olive',shoes:'starter-shoes'});
-    rig.g.position.set(0,0,3.95);rig.g.rotation.y=Math.PI;room.add(rig.g);
+    if(!safehouse){
+      const rig=makeOutfitRig();
+      fitOutfit(rig,{jeans:cafe?'denim-black':'starter-jeans',tops:cafe?'top-cream':'top-olive',shoes:'starter-shoes'});
+      rig.g.position.set(0,0,3.95);rig.g.rotation.y=Math.PI;room.add(rig.g);
+    }
     const sign=new THREE.Mesh(new THREE.PlaneGeometry(4,.7),new THREE.MeshBasicMaterial({map:canvasTex(256,45,ctx=>{
       ctx.fillStyle='#223638';ctx.fillRect(0,0,256,45);
       ctx.fillStyle='#ffdda1';ctx.font='bold 25px monospace';ctx.textAlign='center';ctx.fillText(venue.name.toUpperCase(),128,31);
@@ -3522,6 +3659,7 @@ function venueInteract(){
   const v=venueInside, p=walker.body.position;
   if(distanceTo(p,venueEntry())<2.15){ leaveClothingShop();return; }
   if(distanceTo(p,{x:v.ox,z:v.oz+2})>2.4){ toast('WALK TO THE COUNTER'); return; }
+  if(atSafehouse()){ showSafehouse(); return; }
   if(!careerModal(v.name,'venue')) return;
   careerRow(v.contact,v.id==='cafe' ? 'Morning. Fancy a run for the café?' : 'Welcome to Hurst Works. Need a motor or fancy a parts run?');
   if(v.id==='workshop') careerButton(careerContent,'Vehicle showroom',()=>showMyGarage(true));
@@ -4147,8 +4285,10 @@ new GLTFLoader().parse(bytes.buffer, '', gltf => {
   restoreRecoveryJob();
   if (!wardrobe.recovery.phase) restoreCareerJob();
   restoreCrewFighters();
-  camTarget.copy(player.chassis.position);
-  walker.g.visible = false;
+  if(!restoreSafehouseCheckpoint()){
+    camTarget.copy(player.chassis.position);
+    walker.g.visible = false;
+  }
   resize();
   ready = true;
   window.__ready = true;

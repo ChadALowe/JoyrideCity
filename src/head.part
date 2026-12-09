@@ -169,6 +169,7 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
   <div id="recoveryBar"><button id="careerMapBtn" aria-keyshortcuts="B">Map · B</button><button id="dispatchBtn" aria-keyshortcuts="J" aria-controls="recoveryJob" aria-expanded="false">Jobs · J</button><span id="recoveryCash"></span><span id="timeHud"></span><button id="repairBtn" hidden>Repair · £25</button></div>
 </div>
 <style>
+#careerSheet .safehouseActions button{min-height:44px;min-width:48px}
 #careerSheet .marketControls{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 #careerSheet .marketControls button,#careerSheet button.marketBack{min-height:44px;min-width:44px;margin:0}
 #careerSheet .marketControls span{white-space:nowrap;padding:0 3px}

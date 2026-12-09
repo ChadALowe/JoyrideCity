@@ -61,3 +61,7 @@ Add one JSON file under `missions/`, then run `python3 src/build.py`. Use `marke
 ### Street market
 
 Talk to Kit of the Canal Rooks or Red of the Foundry Rats and choose **Browse market**. The fictional goods have different prices at each contact. Check what the other contact will pay, choose a quantity, and trade with your shared wallet. Each contact has limited stock and demand. Prices refresh after roughly 100 seconds of free roam, and your bag holds 12 units. Your inventory and current prices survive a reload. Settling a police pursuit confiscates everything in your bag.
+
+### Toll End Safehouse
+
+Find **Toll End Safehouse** on the map. Enter on foot with **F** or **Enter**, then use the desk to save, rest or change into clothes you own. The stash holds **48 units** and your bag still holds **12**. Police stops take only what you carry. **Save game** sets a home checkpoint in this browser. Vehicle jobs keep their own restart checkpoints and take priority when you reload.

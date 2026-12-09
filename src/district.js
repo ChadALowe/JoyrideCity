@@ -9,8 +9,10 @@ const daySun = new THREE.Color(0xffefdc), eveningSun = new THREE.Color(0xffc390)
 function prepareVenueSites(){
   const works=Lo.houses.find(h=>h.kind==='shed' && h.f===3);
   const cafe=Lo.houses.find(h=>h.kind==='house' && h.f===1 && h.z>58 && h.x>15);
+  const safehouse=Lo.houses.find(h=>h.kind==='house' && h.f===1 && h.z<-38 && h.z>-50 && h.x<0);
+  const sites={workshop:works,cafe,safehouse};
   for(const venue of VENUES){
-    const house=venue.id==='workshop'?works:cafe;
+    const house=sites[venue.id];
     if (!house) continue;
     house.venue=venue;
     venue.house=house;
@@ -42,7 +44,7 @@ function venueEntry(){ return venueInside ? {x:venueInside.ox,z:venueInside.oz-3
 
 function buildVenueInteriors(){
   for(const venue of VENUES){
-    const room=new THREE.Group(), cafe=venue.id==='cafe';
+    const room=new THREE.Group(), cafe=venue.id==='cafe', safehouse=venue.id==='safehouse';
     room.position.set(venue.ox,0,venue.oz);
     const box=(x,y,z,w,h,d,color)=>{
       const part=wardrobePart(room,color,x,y,z,w,h,d);
@@ -55,16 +57,19 @@ function buildVenueInteriors(){
       const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2))});
       body.position.set(venue.ox+x,h/2,venue.oz+z);phys.world.addBody(body);
     };
-    box(0,-.085,0,12,.17,9,cafe?0xb28a60:0x697a81);
-    for(let n=-5;n<=5;n++) box(n,.006,0,.028,.012,8.8,cafe?0x80593a:0x495960);
+    box(0,-.085,0,12,.17,9,cafe||safehouse?0xb28a60:0x697a81);
+    for(let n=-5;n<=5;n++) box(n,.006,0,.028,.012,8.8,cafe||safehouse?0x80593a:0x495960);
     fixture(0,4.4,12,3.2,.2,0xd8d0b9);
     fixture(5.9,0,.2,3.2,9,0xd8d0b9);
     fixture(-5.9,0,.2,.3,9,0x344147);
     fixture(0,-4.4,12,.3,.2,0x344147);
     box(0,.46,4.25,11.8,.9,.06,venue.paint);
-    fixture(0,3.3,4.3,1.05,.86,venue.paint);
-    box(0,1.12,3.3,4.5,.13,1.02,cafe?0x674530:0x2b3840);
-    if(cafe){
+    if(!safehouse){
+      fixture(0,3.3,4.3,1.05,.86,venue.paint);
+      box(0,1.12,3.3,4.5,.13,1.02,cafe?0x674530:0x2b3840);
+    }
+    if(safehouse) furnishSafehouse(box,fixture);
+    else if(cafe){
       for(const x of [-3.75,3.75]){
         for(const z of [-1.7,1.2]){
           fixture(x,z,1.38,.86,.96,0x6e513d);
@@ -86,9 +91,11 @@ function buildVenueInteriors(){
         room.add(car);
       }
     }
-    const rig=makeOutfitRig();
-    fitOutfit(rig,{jeans:cafe?'denim-black':'starter-jeans',tops:cafe?'top-cream':'top-olive',shoes:'starter-shoes'});
-    rig.g.position.set(0,0,3.95);rig.g.rotation.y=Math.PI;room.add(rig.g);
+    if(!safehouse){
+      const rig=makeOutfitRig();
+      fitOutfit(rig,{jeans:cafe?'denim-black':'starter-jeans',tops:cafe?'top-cream':'top-olive',shoes:'starter-shoes'});
+      rig.g.position.set(0,0,3.95);rig.g.rotation.y=Math.PI;room.add(rig.g);
+    }
     const sign=new THREE.Mesh(new THREE.PlaneGeometry(4,.7),new THREE.MeshBasicMaterial({map:canvasTex(256,45,ctx=>{
       ctx.fillStyle='#223638';ctx.fillRect(0,0,256,45);
       ctx.fillStyle='#ffdda1';ctx.font='bold 25px monospace';ctx.textAlign='center';ctx.fillText(venue.name.toUpperCase(),128,31);
@@ -110,6 +117,7 @@ function venueInteract(){
   const v=venueInside, p=walker.body.position;
   if(distanceTo(p,venueEntry())<2.15){ leaveClothingShop();return; }
   if(distanceTo(p,{x:v.ox,z:v.oz+2})>2.4){ toast('WALK TO THE COUNTER'); return; }
+  if(atSafehouse()){ showSafehouse(); return; }
   if(!careerModal(v.name,'venue')) return;
   careerRow(v.contact,v.id==='cafe' ? 'Morning. Fancy a run for the café?' : 'Welcome to Hurst Works. Need a motor or fancy a parts run?');
   if(v.id==='workshop') careerButton(careerContent,'Vehicle showroom',()=>showMyGarage(true));

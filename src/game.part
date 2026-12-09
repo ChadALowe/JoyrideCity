@@ -613,6 +613,7 @@ const IDLE = { steer:0, gas:false, brake:false, park:true };
 const START = { x: XS[1] + LANE, z: -6, hd: 0 };
 const Y_AXIS = new CANNON.Vec3(0,1,0);
 __STREET_MARKET__
+__SAFEHOUSE__
 __WARDROBE__
 function spawnEntity(idx, x, z, hd, dmg = 0){
   const t = idx >> 2, v = idx & 3, spec = FLEET[t];
@@ -1019,7 +1020,7 @@ function openWardrobe(category){
   shopOverlayEl.setAttribute('aria-hidden','false');
   shopTitleEl.textContent = CLOTHING_SLOTS[category].label;
   shopItemsEl.replaceChildren();
-  for (const item of CLOTHING.filter(item => item.category === category)){
+  for (const item of CLOTHING.filter(item => item.category === category && (!atSafehouse() || wardrobe.owned.includes(item.id)))){
     const button = document.createElement('button');
     button.className = 'shopItem';
     button.dataset.item = item.id;
@@ -1041,7 +1042,7 @@ shopEquip.addEventListener('click',() => {
   if (!shopPanelOpen || shopEquip.disabled) return;
   const {id,price} = fittingItem;
   if (!wardrobe.owned.includes(id)){
-    if (wardrobe.credits < price) return;
+    if (atSafehouse() || wardrobe.credits < price) return;
     wardrobe.credits -= price;
     wardrobe.owned.push(id);
   }
@@ -1076,7 +1077,10 @@ function act(){
   const crew=nearbyCrew();
   if (crew){ showCrew(crew); return; }
   const venue=nearbyVenue();
-  if (venue){ enterVenue(venue); return; }
+  if (venue){
+    if(venue.id==='safehouse' && report?.state==='pursuit'){toast('SAFEHOUSE LOCKED DURING A PURSUIT'); return;}
+    enterVenue(venue); return;
+  }
   if (findExteriorStore()){ enterClothingShop(); return; }
   if (distanceTo(walker.body.position,CAREER_DESK)<2.8){ handleJobs(); return; }
   const t=findTarget(); if (t) enterVehicle(t); else toast('NO VEHICLE NEAR');
@@ -1409,10 +1413,10 @@ function frame(){
       const exit=distanceTo(wp,venueEntry())<2.15;
       const counter={x:venueInside.ox,z:venueInside.oz+2};
       const near=distanceTo(wp,counter)<2.4;
-      actBtn.textContent=exit?'EXIT':near?'TALK':'WALK';
+      actBtn.textContent=exit?'EXIT':near?(atSafehouse()?'USE':'TALK'):'WALK';
       actBtn.classList.toggle('dim',!exit&&!near);arrow.visible=near;
       if(near) arrow.position.set(counter.x,2.9,counter.z);
-      shopHintEl.textContent=exit?'PRESS F TO LEAVE':near?'PRESS F TO TALK':'WALK TO THE COUNTER';
+      shopHintEl.textContent=exit?'PRESS F TO LEAVE':atSafehouse()?(near?'PRESS F TO USE SAFEHOUSE':'WALK TO THE DESK'):near?'PRESS F TO TALK':'WALK TO THE COUNTER';
     } else if (inShop){
       const t=findStoreTarget(); actBtn.textContent=t?(t.kind==='exit'?'EXIT SHOP':'BROWSE'):'WALK'; actBtn.classList.toggle('dim',!t);
       if (t){ arrow.visible=true; arrow.position.set(t.x,2.85+Math.sin(performance.now()/180)*0.15,t.z); arrow.rotation.y+=dt*3; nameEl.textContent=`THREADS · ${t.name}`; shopHintEl.textContent=t.kind==='exit'?'PRESS F TO LEAVE THREADS':`PRESS F TO BROWSE ${t.name.toUpperCase()}`; }
@@ -1502,8 +1506,10 @@ new GLTFLoader().parse(bytes.buffer, '', gltf => {
   restoreRecoveryJob();
   if (!wardrobe.recovery.phase) restoreCareerJob();
   restoreCrewFighters();
-  camTarget.copy(player.chassis.position);
-  walker.g.visible = false;
+  if(!restoreSafehouseCheckpoint()){
+    camTarget.copy(player.chassis.position);
+    walker.g.visible = false;
+  }
   resize();
   ready = true;
   window.__ready = true;

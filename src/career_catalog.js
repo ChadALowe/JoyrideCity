@@ -16,6 +16,7 @@ const CAREER_ROUTES = [
 ];
 CAREER_ROUTES.push(...missionRoutes);
 const VENUES=[
+  {id:'safehouse',name:'Toll End Safehouse',paint:0x627777,ox:414,oz:300},
   {id:'workshop',name:'Hurst Works',contact:'Ravi · Mechanic',paint:0x548586,ox:338,oz:300},
   {id:'cafe',name:'Canal Cup',contact:'Jo · Café owner',paint:0xb46843,ox:376,oz:300},
 ];

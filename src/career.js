@@ -18,6 +18,7 @@ function loadCareer(saved,recovery){
     missions:loadMissionState(saved?.missions,saved,validJob ? job : null,recovery),
     crews:loadCrews(saved?.crews),
     market:loadStreetMarket(saved?.market),
+    safehouse:loadSafehouse(saved?.safehouse),
     best: saved?.best && typeof saved.best==='object' ? saved.best : {} };
 }
 function fleetIndex(id,variant=0){ return FLEET.findIndex(spec=>spec.id===id)*4+variant; }

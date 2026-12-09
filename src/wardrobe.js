@@ -40,7 +40,8 @@ function loadWardrobe(){
 
 const wardrobe = loadWardrobe();
 function saveWardrobe(){
-  try { localStorage.setItem(WARDROBE_KEY, JSON.stringify(wardrobe)); } catch (_) {}
+  try { localStorage.setItem(WARDROBE_KEY, JSON.stringify(wardrobe)); return true; }
+  catch (_) { return false; }
 }
 
 // Parts use one shared cube. Garments can be rebuilt without leaking geometry.
