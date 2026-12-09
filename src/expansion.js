@@ -235,7 +235,10 @@ function updateCityStreaming(dt){
     entry.ground.visible=entry.objects.visible=visible;
     if(collide && entry.bodies.length===0){
       for(const solid of entry.solids){
-        const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(solid.w/2,solid.h/2,solid.d/2))});
+        const body=new CANNON.Body({
+          mass:0, material:phys.world.defaultMaterial,
+          shape:new CANNON.Box(new CANNON.Vec3(solid.w/2,solid.h/2,solid.d/2)),
+        });
         body.position.set(solid.x,solid.y,solid.z);
         phys.world.addBody(body);entry.bodies.push(body);
       }

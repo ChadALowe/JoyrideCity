@@ -52,7 +52,11 @@ export function createWorld(Lo) {
       if(activeTiles.has(tile)) continue;
       const n=TILE/ELEM+1;
       const data=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>hgt(tile.x+i*ELEM,tile.z+TILE-j*ELEM)));
-      const ground=new CANNON.Body({mass:0,shape:new CANNON.Heightfield(data,{elementSize:ELEM})});
+      // Streamed tiles are added after setup, so assign the material used by the walker and chassis contact pairs here.
+      const ground=new CANNON.Body({
+        mass:0, material:world.defaultMaterial,
+        shape:new CANNON.Heightfield(data,{elementSize:ELEM}),
+      });
       ground.quaternion.setFromEuler(-Math.PI/2,0,0);
       ground.position.set(tile.x,0,tile.z+TILE);
       ground.isGround=true;
