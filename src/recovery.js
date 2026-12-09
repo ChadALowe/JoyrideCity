@@ -190,7 +190,7 @@ function recoveryAction(){
   const {phase} = wardrobe.recovery;
   const call = recoveryCall();
   const focus = onFoot ? walker.body.position : active.car.chassis.position;
-  if (!phase && dispatchOpen){
+  if (!phase && dispatchOpen && !wardrobe.career.job && !extraJobActive()){
     setRecoveryPhase('garage');
     toast('RECOVERY CALL ACCEPTED');
   } else if (phase==='garage' && distanceTo(focus,RECOVERY_BAY)<=9 &&
@@ -206,7 +206,7 @@ function recoveryAction(){
     wardrobe.credits += call.pay;
     wardrobe.recovery = {completed:wardrobe.recovery.completed+1,phase:null};
     saveWardrobe();
-    dispatchOpen = true;
+    dispatchOpen = false;
     toast(`RECOVERED · +£${call.pay}`);
   }
 }
@@ -276,9 +276,13 @@ function toggleDispatch(){
   if (!ready || inShop || garageVisible()) return;
   dispatchOpen = !dispatchOpen;
 }
-dispatchBtn.addEventListener('click',toggleDispatch);
-jobAction.addEventListener('click',recoveryAction);
-cancelJob.addEventListener('click',cancelRecovery);
+dispatchBtn.addEventListener('click',handleJobs);
+jobAction.addEventListener('click',handleJobs);
+cancelJob.addEventListener('click',()=>{
+  if (wardrobe.recovery.phase) cancelRecovery();
+  else if (wardrobe.career.job) cancelCareerJob();
+  else cancelExtraJob();
+});
 repairBtn.addEventListener('click',repairAtRecovery);
 
 const hudText = (element,text) => { if (element.textContent!==text) element.textContent=text; };
@@ -289,17 +293,19 @@ function updateRecoveryHud(focus,now){
   const usingTruck = active===recoveryTruck && !!active;
   const nearService = distanceTo(focus,RECOVERY_BAY)<=9;
   const repairAvailable = !winch && stationaryAt(RECOVERY_BAY,6.5) && active.damage>.001;
-  service.hidden = inShop || garageVisible();
-  jobCard.hidden = !dispatchOpen && !phase;
-  dispatchBtn.hidden = !!phase;
+  const info = !phase && careerJobInfo(focus);
+  service.hidden = inShop || garageVisible() || !!careerView;
+  jobCard.hidden = !info && !phase;
+  dispatchBtn.hidden = !!phase || !!info;
   dispatchBtn.setAttribute('aria-expanded',String(!jobCard.hidden));
-  cancelJob.hidden = !phase || !!winch;
+  cancelJob.hidden = (!phase && !info) || !!winch;
   hudText(recoveryCash,`£${wardrobe.credits}`);
   repairBtn.hidden = !repairAvailable;
   repairBtn.disabled = wardrobe.credits<REPAIR_PRICE;
   hudText(repairBtn,repairBtn.disabled ? `Repair needs £${REPAIR_PRICE}` : `Repair · £${REPAIR_PRICE}`);
   let target, title, detail, action, enabled = false;
-  if (!phase){
+  if (info){ ({target,title,detail,action,enabled=false} = info); }
+  else if (!phase){
     title = completed ? 'Next recovery call' : 'Tipton Recovery';
     detail = `${streetAt(call.x,call.z)} · £${call.pay}`;
     action = 'Accept call'; enabled = true;
@@ -332,11 +338,13 @@ function updateRecoveryHud(focus,now){
   jobAction.hidden = !action;
   jobAction.disabled = !enabled;
   if (action) hudText(jobAction,action);
+  careerWaypoint = target;
   jobDirection.hidden = !target;
   waypoint.visible = !!target && !inShop;
   if (!target) return;
-  const dx = target.x-focus.x, dz = target.z-focus.z;
-  const distance = Math.hypot(dx,dz);
+  const next = turnStep(focus,target);
+  const dx = next.x-focus.x, dz = next.z-focus.z;
+  const distance = distanceTo(focus,target);
   const direction = Math.atan2(dx*cR.x+dz*cR.z,dx*cU.x+dz*cU.z);
   jobDirection.firstElementChild.style.transform = `rotate(${direction}rad)`;
   hudText(jobDirection.lastElementChild,`${Math.round(distance)} m`);

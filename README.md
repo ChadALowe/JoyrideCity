@@ -26,3 +26,7 @@ To add an item, add a record in `src/wardrobe.js` with a unique ID, category, na
 Press **J** or tap **Jobs** to open dispatch. Accept a call, follow the marker to the signed recovery bay at Fleet Depot, and stop to collect the loaner truck. Line up the rear of the truck with the stranded car and stop with room for the ramp. Press **J** or tap **Winch car** to lower the flatbed and roll the car aboard. Once the bed is level, drive back to the bay to deliver it. Calls rotate through four locations and vehicles with different payouts.
 
 The same wallet pays for clothes at Threads and £25 repairs at the recovery bay. Jobs, payouts and outfits survive a reload. **R** still puts a stuck vehicle back on the road. For vehicle damage, stop in the bay and select **Repair**.
+
+### Tipton Career
+
+Start with the pickup in **My Garage**. Press **J** or visit Mags at the Fleet Depot desk to begin the opening chapter. Complete recovery, the workshop parts run and the first taxi fare to unlock repeatable work. Press **B** for the route map and **G** for My Garage and Free Drive. Buy and repaint personal cars at Fleet Depot using your shared wallet.

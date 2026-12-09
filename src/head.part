@@ -154,9 +154,25 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
     <div id="jobDetail"></div>
     <div id="jobActions"><button id="jobAction"></button><button id="cancelJob">Cancel</button><span id="jobDirection" hidden><span aria-hidden="true">↑</span><span></span></span></div>
   </div>
-  <div id="recoveryBar"><button id="dispatchBtn" aria-keyshortcuts="J" aria-controls="recoveryJob" aria-expanded="false">Jobs · J</button><span id="recoveryCash"></span><button id="repairBtn" hidden>Repair · £25</button></div>
+  <div id="recoveryBar"><button id="careerMapBtn" aria-keyshortcuts="B">Map · B</button><button id="dispatchBtn" aria-keyshortcuts="J" aria-controls="recoveryJob" aria-expanded="false">Jobs · J</button><span id="recoveryCash"></span><button id="repairBtn" hidden>Repair · £25</button></div>
 </div>
-<div id="garage"><div id="gHead"><h2>GARAGE</h2><div id="gTabs"><button class="active" data-cat="All">ALL</button><button data-cat="Cars">CARS</button><button data-cat="Imports">IMPORTS</button><button data-cat="Vans">VANS</button><button data-cat="Emergency">EMERGENCY</button><button data-cat="Trucks">TRUCKS</button><button data-cat="Farm &amp; Bus">FARM &amp; BUS</button></div><button id="gClose">CLOSE ✕</button></div><div id="gGrid"></div></div>
+<style>
+#careerPanel{position:fixed;inset:0;z-index:18;display:grid;place-items:center;background:#101915bd;touch-action:pan-y}
+#careerPanel[hidden],#careerMap[hidden]{display:none}
+#careerSheet{width:min(590px,93vw);max-height:88vh;overflow:auto;touch-action:pan-y;background:#20343a;border:3px solid #c49b59;padding:14px;font-size:10px;line-height:1.6}
+#careerSheet header{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#ffe3ab}
+#careerTitle{font-size:12px;margin:0}
+#careerSheet button,#myGarageBtn{font:inherit;padding:7px;color:#fff2d5;background:#385456;border:2px solid #8aa19b;margin:3px;cursor:pointer}
+#careerSheet button:disabled{opacity:.5;cursor:default}
+.careerRow{padding:9px 0;border-bottom:1px solid #667c77}
+.careerRow p{margin:3px 0;color:#e1d4bd;font-size:9px}
+#careerMap{display:block;width:min(100%,460px);height:auto;max-height:70vh;object-fit:contain;margin:8px auto 0}
+</style>
+<div id="careerPanel" hidden><section id="careerSheet" role="dialog" aria-modal="true" aria-labelledby="careerTitle">
+  <header><h2 id="careerTitle"></h2><button id="careerClose">Close</button></header>
+  <div id="careerContent"></div><canvas id="careerMap" width="460" height="460" hidden></canvas>
+</section></div>
+<div id="garage"><div id="gHead"><h2>FREE DRIVE</h2><button id="myGarageBtn">MY GARAGE</button><div id="gTabs"><button class="active" data-cat="All">ALL</button><button data-cat="Cars">CARS</button><button data-cat="Imports">IMPORTS</button><button data-cat="Vans">VANS</button><button data-cat="Emergency">EMERGENCY</button><button data-cat="Trucks">TRUCKS</button><button data-cat="Farm &amp; Bus">FARM &amp; BUS</button></div><button id="gClose">CLOSE ✕</button></div><div id="gGrid"></div></div>
 <div class="overlay" id="rotate"><h1>↻</h1><p>Rotate your phone to landscape</p></div>
 <style>
 /* pixel-art UI: notched corners, hard bevels, no smooth curves */

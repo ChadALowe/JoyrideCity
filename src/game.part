@@ -10,6 +10,7 @@ __TOWN__
 
 const GLB_B64 = "__GLB__";
 const FLEET = __FLEET__;
+__CAREER_CATALOG__
 
 // ---------- renderer & pixel scaling ----------
 const canvas = document.getElementById('c');
@@ -181,6 +182,12 @@ const groundTex = (() => {
   }
   x.fillStyle='#fce3a0'; x.font='bold 9px monospace'; x.textAlign='center';
   x.fillText('RECOVERY BAY',X(bx),X(bz+2));
+  for (const route of CAREER_ROUTES){
+    for (const [px,pz] of [route.pickup,route.drop]){
+      RC(px-2.9,pz-2.9,px+2.9,pz-2.75,'#bdaf84');
+      RC(px-2.9,pz+2.75,px+2.9,pz+2.9,'#bdaf84');
+    }
+  }
   for (const b of Lo.bays){ RC(b.x-2.6,b.z-2.9,b.x-2.5,b.z+2.9,'#eceae0'); RC(b.x+2.5,b.z-2.9,b.x+2.6,b.z+2.9,'#eceae0'); }
   const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 1; return t;
 })();
@@ -249,6 +256,13 @@ const GLASS = 0x35566d, WHITE = 0xf1efe6, DARK = 0x2a2c33;
   sign.rotation.y = Math.PI;
   sign.position.set(recoveryGarage.x,4.3,recoveryGarage.z-recoveryGarage.d/2-.11);
   scene.add(sign);
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(1.7,1,0.72),toon({color:0xa1784a}));
+  desk.position.set(CAREER_DESK.x,.5,CAREER_DESK.z); scene.add(desk);
+  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.7,.38), new THREE.MeshBasicMaterial({map:canvasTex(128,28,ctx=>{
+    ctx.fillStyle='#213439'; ctx.fillRect(0,0,128,28);
+    ctx.fillStyle='#ffdc91'; ctx.font='bold 17px monospace'; ctx.fillText('DISPATCH',23,20);
+  })}));
+  plaque.rotation.y=Math.PI; plaque.position.set(CAREER_DESK.x,1.16,CAREER_DESK.z-.38); scene.add(plaque);
 }
 const ryOf = f => Math.atan2([1,0,-1,0][f], [0,1,0,-1][f]);
 
@@ -765,10 +779,8 @@ function setMode(foot){
 function labelCar(){ if (active) nameEl.textContent = `${active.spec.name} · ${active.spec.variants[active.idx&3].name}`; }
 function markSel(){ document.querySelectorAll('.card').forEach((c, k) => c.classList.toggle('sel', k === curIdx)); }
 // garage / ◀ ▶: swap what you are driving (or, on foot, drop a new one in front of you and hop in)
-function selectVehicle(i){
-  if (winch || (active && active===recoveryTruck && wardrobe.recovery.phase)){
-    toast('FINISH OR CANCEL THE RECOVERY CALL FIRST'); return;
-  }
+function selectVehicle(i,personalId=null,restoring=false){
+  if (!restoring && jobBlocksSwap()) return;
   curIdx = (i + fleetCount) % fleetCount;
   let x = START.x, z = START.z, hd = START.hd;
   if (onFoot){ const p = walker.body.position; x = p.x + Math.sin(walker.face)*3.2; z = p.z + Math.cos(walker.face)*3.2; hd = walker.face; phys.world.removeBody(walker.body); }
@@ -776,7 +788,7 @@ function selectVehicle(i){
     const c = active.car.chassis, f = c.quaternion.vmult(new CANNON.Vec3(0,0,1));
     x = c.position.x; z = c.position.z; hd = Math.atan2(f.x, f.z); destroyEntity(active);
   }
-  active = spawnEntity(curIdx, x, z, hd); player = active.car;
+  active = spawnEntity(curIdx, x, z, hd); active.personalId=personalId; player = active.car;
   setMode(false); labelCar(); markSel();
 }
 function enterVehicle(e){
@@ -926,6 +938,7 @@ function act(){
     return;
   }
   if (findExteriorStore()){ enterClothingShop(); return; }
+  if (distanceTo(walker.body.position,CAREER_DESK)<2.8){ handleJobs(); return; }
   const t=findTarget(); if (t) enterVehicle(t); else toast('NO VEHICLE NEAR');
 }
 actBtn.addEventListener('pointerdown', e => { e.preventDefault(); act(); });
@@ -1018,13 +1031,13 @@ addEventListener('contextmenu', e=>e.preventDefault());
 const keys = new Set();
 addEventListener('keydown', e=>{
   if (e.repeat) return; keys.add(e.code);
-  if (e.code==='Escape'){ e.preventDefault(); if (shopPanelOpen) closeWardrobe(); else if (inShop) leaveClothingShop(); return; }
+  if (e.code==='Escape'){ e.preventDefault(); if (careerView) closeCareerPanel(); else if (garageVisible()) closeGarage(); else if (shopPanelOpen) closeWardrobe(); else if (inShop) leaveClothingShop(); return; }
   if (shopPanelOpen) return;
+  if (careerView && !['KeyB','KeyJ','KeyG'].includes(e.code)) return;
   if (e.code==='KeyP') cycleRes(); if (e.code==='KeyR') resetToRoad(); if (e.code==='KeyO') toggleOutline(); if (e.code==='KeyM') toggleSound();
-  if (e.code==='KeyJ' && !inShop && !garageVisible()){
-    if (wardrobe.recovery.phase || (dispatchOpen && !jobCard.hidden)) recoveryAction();
-    else toggleDispatch();
-  }
+  if (e.code==='KeyB') { toggleCareerMap(); return; }
+  if (e.code==='KeyJ') { handleJobs(); return; }
+  if (careerView){ if (e.code==='KeyG') closeCareerPanel(); return; }
   if (e.code==='KeyF'||(e.code==='Enter' && !e.target.closest?.('button'))) act();
   if (e.code==='KeyG' && !inShop) toggleGarage(); if (e.code==='KeyE'||e.code==='BracketRight') { if(!onFoot) selectVehicle(curIdx+1); } if (e.code==='KeyQ'||e.code==='BracketLeft') { if(!onFoot) selectVehicle(curIdx-1); }
 });
@@ -1146,8 +1159,8 @@ function buildGarage(){
 }
 function openGarage(){ if (!garageBuilt) buildGarage(); gEl.style.display = 'flex'; const s = gGrid.children[curIdx]; s?.scrollIntoView({block:'center'}); }
 function closeGarage(){ gEl.style.display = 'none'; }
-function toggleGarage(){ gEl.style.display === 'flex' ? closeGarage() : openGarage(); }
-document.getElementById('carName').addEventListener('click', openGarage);
+function toggleGarage(){ gEl.style.display === 'flex' ? closeGarage() : showMyGarage(); }
+document.getElementById('carName').addEventListener('click', showMyGarage);
 document.getElementById('gClose').addEventListener('click', closeGarage);
 document.querySelectorAll('#gTabs button').forEach(b => b.addEventListener('click', ()=>{
   document.querySelectorAll('#gTabs button').forEach(x => x.classList.toggle('active', x===b));
@@ -1188,7 +1201,7 @@ function frame(){
   const horn = input.horn || keys.has('KeyH');
   // pedestrian target velocity (screen-relative: stick up = away from the camera)
   let tvx = 0, tvz = 0, wspeed = 0;
-  if (onFoot && !shopPanelOpen){
+  if (onFoot && !shopPanelOpen && !careerView){
     const sy = Math.max(-1, Math.min(1, input.fwd + (kU?1:0) - (kD?1:0))), m = Math.hypot(sx, sy);
     if (m > 0.08){
       wspeed = m > 0.85 ? 5.4 : 1.6 + m*3.2;
@@ -1209,7 +1222,7 @@ function frame(){
   acc += dt;
   let n = 0;
   while (acc >= STEP && n < 4){
-    for (const e of vehicles){ if (!e.car) continue; if (e === active && !onFoot) speed = drive(e.car, winch ? IDLE : inp, STEP); else drive(e.car, IDLE, STEP); }
+    for (const e of vehicles){ if (!e.car) continue; if (e === active && !onFoot) speed = drive(e.car, winch || careerView ? IDLE : inp, STEP); else drive(e.car, IDLE, STEP); }
     if (onFoot){ const v = walker.body.velocity, k = Math.min(1, STEP*14); v.x += (tvx - v.x)*k; v.z += (tvz - v.z)*k; speed = 0; }
     phys.world.step(STEP); acc -= STEP; n++;
     if (crashQ.length) flushCrashQ();
@@ -1248,9 +1261,10 @@ function frame(){
       if (t){ arrow.visible=true; arrow.position.set(t.x,2.85+Math.sin(performance.now()/180)*0.15,t.z); arrow.rotation.y+=dt*3; nameEl.textContent=`THREADS · ${t.name}`; shopHintEl.textContent=t.kind==='exit'?'PRESS F TO LEAVE THREADS':`PRESS F TO BROWSE ${t.name.toUpperCase()}`; }
       else { arrow.visible=false; nameEl.textContent='THREADS CLOTHING'; shopHintEl.textContent='WALK TO A RACK · PRESS F TO BROWSE'; }
     } else {
-      const door=findExteriorStore(), t=door?{kind:'store',name:'THREADS CLOTHING'}:findTarget();
-      actBtn.textContent=door?'ENTER SHOP':'ENTER'; actBtn.classList.toggle('dim',!t);
-      if (door){ arrow.visible=true; arrow.position.set(door.x,hgt(door.x,door.z)+4.2+Math.sin(performance.now()/180)*0.15,door.z); arrow.rotation.y+=dt*3; nameEl.textContent='▶ THREADS CLOTHING'; }
+      const desk=distanceTo(wp,CAREER_DESK)<2.8, door=findExteriorStore(), t=desk || door || findTarget();
+      actBtn.textContent=desk?'DISPATCH':door?'ENTER SHOP':'ENTER'; actBtn.classList.toggle('dim',!t);
+      if (desk){ arrow.visible=true; arrow.position.set(CAREER_DESK.x,2.6,CAREER_DESK.z); nameEl.textContent='FLEET DEPOT DISPATCH'; }
+      else if (door){ arrow.visible=true; arrow.position.set(door.x,hgt(door.x,door.z)+4.2+Math.sin(performance.now()/180)*0.15,door.z); arrow.rotation.y+=dt*3; nameEl.textContent='▶ THREADS CLOTHING'; }
       else if (t){ const q=vehPos(t); arrow.visible=true; arrow.position.set(q.x,(t.static?0:q.y)+t.spec.H+1.3+Math.sin(performance.now()/180)*0.15,q.z); arrow.rotation.y+=dt*3; nameEl.textContent=`▶ ${t.spec.name}`; }
       else { arrow.visible=false; nameEl.textContent='ON FOOT'; }
     }
@@ -1269,6 +1283,7 @@ function frame(){
   const dep = yardDist(focus.x, focus.z) < 0.5;
   if (dep && !st.depot) toast('FLEET DEPOT'); st.depot = dep;
   updateRecoveryHud(focus,performance.now());
+  if (careerView==='map') drawCareerMap();
   const sn = inShop?'THREADS CLOTHING':streetAt(focus.x, focus.z); if (sn !== st.street){ st.street = sn; streetEl.textContent = sn.toUpperCase(); }
   const dt2 = onFoot ? '' : dmgText(); if (dt2 !== st.hud){ st.hud = dt2; dmgEl.textContent = dt2 || 'DMG'; dmgEl.classList.toggle('bad', !!active && active.damage > 0.6); }
   if (onFoot) updateAudio(0, false, 0, dt, null, false); else updateAudio(speed, inp.gas, slip, dt, active.spec, horn);
@@ -1285,6 +1300,7 @@ function frame(){
 }
 
 __RECOVERY__
+__CAREER__
 
 // ---------- load the Blender fleet, then start ----------
 const bytes = Uint8Array.from(atob(GLB_B64), c=>c.charCodeAt(0));
@@ -1307,8 +1323,10 @@ new GLTFLoader().parse(bytes.buffer, '', gltf => {
   });
   fixedMat('Blue'); fixedMat('Amber');
   buildDepot(); buildParked(); buildAI(); buildPeds();
-  selectVehicle(curIdx);
+  const personal = wardrobe.career.selected;
+  selectVehicle(fleetIndex(personal,wardrobe.career.cars[personal]),personal,true);
   restoreRecoveryJob();
+  if (!wardrobe.recovery.phase) restoreCareerJob();
   camTarget.copy(player.chassis.position);
   walker.g.visible = false;
   resize();
