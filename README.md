@@ -6,7 +6,7 @@ Open `index.html` in a browser (landscape, touch controls on mobile). Keyboard c
 
 Find the Fellrunner Rally, Ironwood V8 and Peregrine S under **Cars**, and the Komame Kei Pickup under **Trucks**.
 
-The Nissan Qashqai crossover, Volvo V90 Estate, and Citroën Picasso MPV are also in **Cars**.
+The Nissan Qashqai (J12), Volvo XC90 (second generation), and Citroën Xsara Picasso are also in **Cars**.
 
 Built with three.js and cannon-es. Rebuild the Blender fleet and the standalone game page from the repository root:
 

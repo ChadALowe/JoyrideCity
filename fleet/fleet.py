@@ -405,49 +405,280 @@ def b_peregrine(v):
         box(v, y, y+0.07, z, z+0.029, 0.94, 'Trim')
     return dict(spec, mass=300, power=1.97, vmax=54, frontGrip=3.05, rearGrip=2.60, steeringResponse=14)
 
-def b_qashqai(v):
-    # Tall compact crossover with a steep hatch and roof rails.
-    sections = [(-2.24, 0.79, 0.72), (-1.72, 0.89, 0.90), (-1.08, 0.94, 0.97),
-                (1.10, 0.93, 0.98), (1.72, 0.91, 0.91), (2.24, 0.77, 0.72)]
-    spec = car_from_sections(v, sections, 0.30, (0.83, 0.47, -0.82, -1.42, 0.97, 1.72, 1.60),
-                             2.67, 0.36, 0.25)
-    for side in (-1, 1):
-        box(v, -1.12, 0.68, 1.75, 1.80, 0.07, 'Trim', x=side*0.70)
-        box(v, -1.91, -1.85, 0.57, 0.83, 0.13, 'Tail', x=side*0.69)
-        box(v, 1.73, 1.79, 0.58, 0.82, 0.21, 'Head', x=side*0.61)
-        box(v, 1.91, 2.16, 0.34, 0.45, 0.14, 'Trim', x=side*0.66)
-    box(v, 2.16, 2.27, 0.36, 0.46, 1.10, 'Trim')
-    box(v, -2.27, -2.20, 0.51, 0.72, 1.24, 'Accent')
-    return dict(spec, mass=355, power=1.17, vmax=34)
+def loft(v, rings, material):
+    """Join successive cross sections into a closed shell."""
+    size = len(rings[0])
+    vertices = [point for ring in rings for point in ring]
+    last = len(vertices) - size
+    faces = [tuple(reversed(range(size))), tuple(range(last, last + size))]
+    for start in range(0, last, size):
+        for i in range(size):
+            a, b = start + i, start + (i + 1) % size
+            faces.append((a, b, b + size, a + size))
+    return mk(v, vertices, faces, material)
 
-def b_v90(v):
-    # Long-roof estate with a low glasshouse and tall rear lamps.
-    P = dict(L=4.9, W=1.89, R=0.34, c=0.23, zf=0.61, zb=0.83, zk=0.84, H=1.53,
-             wb=0.28, at=0.42, re=0.9, rb=0.975, wbase=3.0, of=0.95, nose=0.32, pil=0.08)
-    spec, ywb, ywt, yrt, yrb, glass_width = car(v, P)
+
+def section_at(sections, y):
+    for a, b in zip(sections, sections[1:]):
+        if y <= b[0]:
+            t = (y - a[0]) / (b[0] - a[0])
+            return tuple(p + (q - p) * t for p, q in zip(a[1:], b[1:]))
+    return sections[-1][1:]
+
+
+def sections_between(sections, start, end):
+    return [start, *(row[0] for row in sections if start < row[0] < end), end]
+
+
+def skin(v, points, offset, material):
+    """A thin solid for trim and glazing laid over the body surfaces."""
+    n = len(points)
+    back = [tuple(p - d for p, d in zip(point, offset)) for point in points]
+    faces = [tuple(range(n)), tuple(reversed(range(n, n * 2)))]
+    faces.extend((i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n))
+    mk(v, points + back, faces, material)
+
+
+def fascia(v, y, outline, material):
+    skin(v, [(x, y, z) for x, z in outline], (0, math.copysign(0.025, y), 0), material)
+
+
+def mirror_fascia(v, y, outline, material):
     for side in (-1, 1):
-        box(v, yrt-0.04, ywt+0.04, 1.55, 1.60, 0.055, 'Trim', x=side*(glass_width/2-0.09))
-        box(v, -2.43, -2.38, 0.47, 0.82, 0.19, 'Tail', x=side*0.68)
-        box(v, 2.43, 2.51, 0.50, 0.76, 0.24, 'Head', x=side*0.61)
-        box(v, 2.39, 2.48, 0.28, 0.39, 0.17, 'Trim', x=side*0.67)
-    box(v, 2.37, 2.45, 0.32, 0.39, 1.05, 'Trim')
-    box(v, -2.48, -2.41, 0.40, 0.55, 1.34, 'Trim')
-    return dict(spec, mass=375, power=1.05, vmax=36)
+        fascia(v, y, [(side * x, z) for x, z in outline], material)
+
+
+def family_body(v, body, sill, width, wheel_y, radius, tyre, trim_width, awd=False):
+    """Shape the sill around the actual wheel openings, with trim following the edge."""
+    axles = [axle(wheel_y[0], radius, width, tyre, steer=1, drive=1),
+             axle(wheel_y[1], radius, width, tyre, drive=int(awd))]
+    opening = radius + 0.045
+    # The sill is below the hub, so the semicircular opening ends with
+    # short vertical edges that meet the sill.
+    samples = {row[0] for row in body}
+    for center in wheel_y:
+        samples.update(center + opening * math.sin(math.pi * step / 16) for step in range(-8, 9))
+        samples.update((center - opening - 0.008, center + opening + 0.008))
+
+    def edge(y):
+        for center in wheel_y:
+            distance = abs(y - center)
+            if distance <= opening + 1e-8:
+                return max(sill, radius + math.sqrt(max(0, opening**2 - distance**2)))
+        return sill
+
+    rings = []
+    for y in sorted(samples):
+        half, shoulder = section_at(body, y)
+        bottom = edge(y)
+        outer = min(bottom + 0.024, shoulder - 0.125)
+        right = [(half * 0.92, y, bottom), (half, y, outer),
+                 (half, y, shoulder - 0.083), (half * 0.90, y, shoulder),
+                 (half * 0.66, y, shoulder + 0.022)]
+        rings.append([(-x, y, z) for x, y, z in reversed(right)] + right)
+    loft(v, rings, 'Paint')
+
+    if trim_width:
+        for side in (-1, 1):
+            for a, b in zip(rings, rings[1:]):
+                a_edge, b_edge = a[6], b[6]
+                points = []
+                for x, y, z in (a_edge, b_edge):
+                    points.append((side * (x + 0.006), y, z))
+                for ring in (b, a):
+                    x, y, z = ring[6]
+                    points.append((side * (x + 0.006), y, min(z + trim_width, ring[7][2])))
+                skin(v, points, (side * 0.012, 0, 0), 'Trim')
+
+    underbody_width = width * 0.66
+    box(v, body[0][0] + 0.22, body[-1][0] - 0.22, sill - 0.025, sill + 0.13, underbody_width, 'Trim')
+    return axles
+
+
+def family_cabin(v, sections, side_windows, rear_window, front_window, roof='Paint'):
+    # Rows describe the belt and the roof separately so the glass tapers inwards.
+    def outline(y):
+        lower, belt, upper, top = section_at(sections, y)
+        return [(-lower, y, belt), (-upper, y, top - 0.036), (-upper * 0.82, y, top),
+                (upper * 0.82, y, top), (upper, y, top - 0.036), (lower, y, belt)]
+
+    cabin_rings = [outline(row[0]) for row in sections]
+    shell = loft(v, cabin_rings, 'Paint')
+    if roof != 'Paint':
+        shell.data.materials.append(v.mat(roof))
+        for face in shell.data.polygons:
+            if all(abs(shell.data.vertices[i].co.x) <= section_at(
+                    sections, shell.data.vertices[i].co.y)[2] * 0.83 for i in face.vertices):
+                face.material_index = 1
+
+    for side in (-1, 1):
+        def point(y, fraction):
+            lower, belt, upper, crown = section_at(sections, y)
+            return (side * (lower + (upper - lower) * fraction + 0.024), y,
+                    belt + (crown - 0.036 - belt) * fraction)
+
+        for start, end, bottom, top in side_windows:
+            stations = sections_between(sections, start, end)
+            for a, b in zip(stations, stations[1:]):
+                skin(v, [point(a, bottom), point(b, bottom), point(b, top), point(a, top)],
+                     (side * 0.032, 0, 0), 'Glass')
+
+    def screen_edges(y):
+        _, _, upper, top = section_at(sections, y)
+        return [(-upper * 0.91, y, top - 0.005), (-upper * 0.80, y, top + 0.012),
+                (upper * 0.80, y, top + 0.012), (upper * 0.91, y, top - 0.005)]
+
+    for start, end in (rear_window, front_window):
+        stations = sections_between(sections, start, end)
+        for a, b in zip(stations, stations[1:]):
+            left, right = screen_edges(a), screen_edges(b)
+            for i in range(3):
+                skin(v, [left[i], right[i], right[i + 1], left[i + 1]], (0, 0, 0.022), 'Glass')
+
+
+def family_side_trim(v, body, handles, mirror, rubbing_strip=None):
+    for side in (-1, 1):
+        for y in handles:
+            half, shoulder = section_at(body, y)
+            box(v, y - 0.075, y + 0.075, shoulder - 0.17, shoulder - 0.129,
+                0.028, 'Chrome', x=side * half)
+        y, z = mirror
+        half, _ = section_at(body, y)
+        box(v, y - 0.09, y + 0.068, z - 0.085, z, 0.19, 'Trim', x=side * (half + 0.035))
+        box(v, y - 0.077, y + 0.057, z - 0.026, z + 0.025, 0.176, 'Paint', x=side * (half + 0.035))
+        if rubbing_strip:
+            start, end, z = rubbing_strip
+            a, _ = section_at(body, start)
+            b, _ = section_at(body, end)
+            skin(v, [(side * (a + 0.012), start, z), (side * (b + 0.012), end, z),
+                     (side * (b + 0.012), end, z + 0.066), (side * (a + 0.012), start, z + 0.066)],
+                 (side * 0.022, 0, 0), 'Accent')
+
+
+def family_spec(body, cabin, axles, width, height, sill, mass, power, vmax):
+    rear, front = body[0][0], body[-1][0]
+    belt = min(row[2] for row in cabin)
+    return dict(L=front-rear, W=width, H=height, axles=axles, mass=mass, power=power, vmax=vmax,
+                hull=[[rear, front, sill, belt, width],
+                      [cabin[0][0], cabin[-1][0], belt, height, max(row[1] for row in cabin)*2]])
+
+
+def b_qashqai(v):
+    # J12 at launch: short overhangs, rising belt, dark roof and angular V-motion nose.
+    width, height, sill = 1.835, 1.625, 0.235
+    body = [(-2.2125, 0.76, 0.91), (-2.05, 0.85, 1.03), (-1.55, 0.915, 1.075),
+            (-0.90, 0.9175, 1.035), (0.50, 0.897, 0.975), (1.35, 0.9175, 0.96),
+            (1.91, 0.867, 0.925), (2.2125, 0.72, 0.855)]
+    cabin = [(-2.05, 0.78, 1.03, 0.73, 1.095), (-1.78, 0.80, 1.055, 0.67, 1.43),
+             (-1.53, 0.79, 1.075, 0.65, 1.55), (-0.94, 0.79, 1.037, 0.67, 1.607),
+             (-0.27, 0.78, 1.01, 0.67, height), (0.34, 0.78, 0.985, 0.66, 1.59),
+             (0.63, 0.78, 0.97, 0.67, 1.43), (1.15, 0.79, 0.967, 0.745, 0.995)]
+    axles = family_body(v, body, sill, width, (1.31, -1.355), 0.355, 0.225, 0.065)
+    family_cabin(v, cabin, [(-1.72, -1.21, 0.16, 0.84), (-1.16, -0.365, 0.13, 0.88),
+                            (-0.30, 0.94, 0.12, 0.87)], (-1.99, -1.62), (0.385, 1.095), 'Accent')
+    family_side_trim(v, body, (-0.28, -1.12), (0.77, 1.105))
+    front, rear = body[-1][0], body[0][0]
+    fascia(v, front + 0.012, [(-0.57, .835), (-0.36, .50), (0.36, .50), (0.57, .835)], 'Chrome')
+    fascia(v, front + 0.021, [(-0.52, .831), (-0.32, .545), (0.32, .545), (0.52, .831)], 'Trim')
+    cyl(v, (0, front + 0.031, .733), .062, .024, 'Chrome', 'y', 12)
+    box(v, front, front + 0.035, .303, .43, 1.13, 'Trim')
+    box(v, front + 0.03, front + 0.051, .431, .524, .46, 'White')
+    mirror_fascia(v, front + 0.017, [(.48, .81), (.728, .854), (.715, .755), (.545, .688)], 'Trim')
+    mirror_fascia(v, front + 0.029, [(.51, .801), (.711, .835), (.707, .801), (.538, .762)], 'White')
+    mirror_fascia(v, front + 0.029, [(.55, .754), (.70, .785), (.695, .74), (.567, .706)], 'Head')
+    mirror_fascia(v, rear - 0.012, [(.35, .865), (.73, .913), (.74, .827), (.56, .819)], 'Tail')
+    for side in (-1, 1):
+        skin(v, [(side*.674, front+.020, .823), (side*.717, front+.013, .842),
+                 (side*.859, 1.905, .897), (side*.819, 1.892, .922),
+                 (side*.718, 2.091, .907)], (0, .015, .03), 'White')
+        skin(v, [(side*.71, rear-.010, .91), (side*.82, -2.105, .964),
+                 (side*.877, -1.95, .969), (side*.849, -2.018, .894), (side*.72, rear-.010, .826)],
+             (0, -.023, 0), 'Tail')
+    box(v, -1.89, -1.69, 1.423, 1.472, 1.30, 'Accent')
+    box(v, rear - .026, rear, .53, .63, .46, 'Yellow')
+    box(v, rear - .024, rear, .29, .41, 1.29, 'Trim')
+    return family_spec(body, cabin, axles, width, height, sill, 355, 1.17, 34)
+
 
 def b_picasso(v):
-    # One-box family MPV with a wide windscreen and a tall, airy cabin.
-    sections = [(-2.13, 0.78, 0.76), (-1.75, 0.89, 0.91), (-1.05, 0.92, 0.97),
-                (1.08, 0.90, 0.99), (1.64, 0.91, 0.94), (2.13, 0.79, 0.75)]
-    spec = car_from_sections(v, sections, 0.27, (1.28, 0.91, -0.91, -1.62, 0.98, 1.77, 1.58),
-                             2.68, 0.32, 0.23)
+    # Facelift Xsara Picasso: high oval roof with a continuous bonnet-to-screen curve.
+    width, height, sill = 1.75, 1.64, 0.205
+    body = [(-2.14, 0.69, 0.84), (-2.00, 0.79, 0.90), (-1.63, 0.855, 0.935),
+            (-1.12, 0.875, 0.92), (0.30, 0.875, 0.885), (1.33, 0.845, 0.84),
+            (1.82, 0.776, 0.775), (2.02, 0.711, 0.695), (2.14, 0.65, 0.64)]
+    cabin = [(-2.07, 0.66, 0.875, 0.64, .94), (-1.90, 0.73, 0.915, 0.64, 1.19),
+             (-1.63, 0.77, 0.935, 0.65, 1.435), (-1.24, 0.78, 0.923, 0.674, 1.565),
+             (-0.74, 0.785, 0.916, 0.69, 1.628), (-0.23, 0.785, 0.902, 0.69, height),
+             (0.29, 0.78, 0.886, 0.671, 1.592), (0.68, 0.775, 0.87, 0.664, 1.487),
+             (1.01, 0.765, 0.855, 0.674, 1.30), (1.47, 0.74, 0.824, 0.688, 1.00),
+             (1.72, 0.70, 0.793, 0.688, .821)]
+    axles = family_body(v, body, sill, width, (1.27, -1.49), 0.312, 0.195, 0)
+    family_cabin(v, cabin, [(-1.70, -1.21, 0.14, 0.85), (-1.15, -0.32, 0.12, 0.89),
+                            (-0.255, 0.76, 0.12, 0.89), (0.82, 1.36, 0.13, 0.84)],
+                 (-2.02, -1.56), (0.66, 1.62))
+    family_side_trim(v, body, (-0.24, -1.11), (0.78, 1.005), (-1.02, 0.97, 0.495))
+    front, rear = body[-1][0], body[0][0]
+    box(v, front, front + .021, .31, .41, 1.08, 'Trim')
+    box(v, front + .01, front + .031, .435, .530, .45, 'White')
+    for dz in (0, .036):
+        fascia(v, front + .017, [(-.37, .557+dz), (-.11, .557+dz), (0, .589+dz),
+                                (.11, .557+dz), (.37, .557+dz), (.37, .572+dz),
+                                (.11, .572+dz), (0, .606+dz), (-.11, .572+dz), (-.37, .572+dz)], 'Chrome')
     for side in (-1, 1):
-        box(v, -1.02, -0.93, 1.79, 1.83, 0.08, 'Trim', x=side*0.70)
-        box(v, -2.06, -2.00, 0.50, 0.79, 0.17, 'Tail', x=side*0.66)
-        box(v, 1.86, 1.91, 0.57, 0.79, 0.22, 'Head', x=side*0.59)
-        box(v, 1.88, 2.08, 0.36, 0.44, 0.12, 'Trim', x=side*0.69)
-    box(v, 2.06, 2.15, 0.39, 0.45, 1.02, 'Trim')
-    box(v, -2.16, -2.09, 0.40, 0.61, 1.34, 'Accent')
-    return dict(spec, mass=345, power=0.94, vmax=32)
+        skin(v, [(side*.439, front+.020, .61), (side*.62, front+.014, .623),
+                 (side*.726, 1.98, .731), (side*.759, 1.824, .798),
+                 (side*.688, 1.818, .818), (side*.579, 1.949, .762)],
+             (0, .022, .025), 'Head')
+        skin(v, [(side*.65, rear-.011, .735), (side*.718, -2.105, .78),
+                 (side*.754, -2.042, .971), (side*.707, -2.02, 1.065),
+                 (side*.655, -2.055, .985), (side*.62, rear-.011, .795)], (0, -.026, 0), 'Tail')
+    box(v, rear - .03, rear, .50, .603, .47, 'Yellow')
+    return family_spec(body, cabin, axles, width, height, sill, 345, .94, 32)
+
+
+def b_xc90(v):
+    # Early second generation XC90: blunt bonnet, square tail and upright glasshouse.
+    width, height, sill = 1.923, 1.776, .265
+    body = [(-2.475, .821, 1.015), (-2.33, .894, 1.095), (-1.65, .951, 1.12),
+            (-1.22, .958, 1.105), (.26, .95, 1.05), (1.52, .9615, 1.05),
+            (2.20, .911, 1.014), (2.475, .802, .966)]
+    cabin = [(-2.39, .802, 1.083, .762, 1.146), (-2.29, .80, 1.097, .738, 1.475),
+             (-2.145, .799, 1.109, .731, 1.684), (-1.94, .81, 1.111, .737, 1.734),
+             (-1.15, .813, 1.101, .75, 1.757), (-.15, .821, 1.069, .744, height),
+             (.43, .825, 1.055, .725, 1.73), (.64, .824, 1.053, .726, 1.622),
+             (1.21, .84, 1.05, .792, 1.079)]
+    axles = family_body(v, body, sill, width, (1.58, -1.404), .386, .25, .036, awd=True)
+    family_cabin(v, cabin, [(-2.19, -1.52, .16, .85), (-1.46, -.56, .12, .88),
+                            (-.49, 1.02, .12, .88)], (-2.349, -2.16), (.482, 1.155))
+    family_side_trim(v, body, (-.45, -1.43), (.89, 1.18))
+    for side in (-1, 1):
+        box(v, -1.89, .34, 1.74, 1.788, .046, 'Chrome', x=side*.642)
+        box(v, -1.03, .8, .317, .352, .033, 'Chrome', x=side*.939)
+        skin(v, [(side*.76, -2.22, 1.677), (side*.792, -2.36, 1.43),
+                 (side*.82, -2.486, 1.01), (side*.80, -2.486, .879),
+                 (side*.58, -2.486, .875), (side*.56, -2.486, .984),
+                 (side*.733, -2.486, 1.001), (side*.722, -2.27, 1.641)], (0, -.029, 0), 'Tail')
+    front, rear = body[-1][0], body[0][0]
+    fascia(v, front + .015, [(-.405, .956), (-.365, .604), (.365, .604), (.405, .956)], 'Chrome')
+    fascia(v, front + .024, [(-.373, .927), (-.339, .632), (.339, .632), (.373, .927)], 'Trim')
+    for i in range(-4, 5):
+        box(v, front+.019, front+.029, .652, .907, .015, 'Grey', x=i*.073)
+    fascia(v, front + .037, [(-.36, .651), (-.36, .692), (.369, .919), (.369, .878)], 'Chrome')
+    cyl(v, (0, front+.043, .785), .061, .021, 'Chrome', 'y', 12)
+    mirror_fascia(v, front + .019, [(.416, .9), (.763, .916), (.792, .810), (.429, .788)], 'Trim')
+    mirror_fascia(v, front + .038, [(.442, .867), (.57, .862), (.572, .895), (.61, .898),
+                                   (.608, .862), (.742, .880), (.751, .837), (.613, .817),
+                                   (.613, .798), (.572, .797), (.573, .825), (.447, .824)], 'White')
+    for side in (-1, 1):
+        skin(v, [(side*.735, front+.037, .879), (side*.768, front+.032, .890),
+                 (side*.89, 2.238, .944), (side*.877, 2.209, .910),
+                 (side*.753, front+.037, .838)], (0, .018, .025), 'White')
+    mirror_fascia(v, front + .019, [(.51, .46), (.722, .49), (.738, .364), (.505, .363)], 'Trim')
+    box(v, front+.01, front+.041, .475, .566, .472, 'White')
+    box(v, rear-.041, rear, .616, .721, .472, 'Yellow')
+    box(v, rear-.018, rear+.031, .338, .385, 1.34, 'Chrome')
+    return family_spec(body, cabin, axles, width, height, sill, 438, 1.19, 36)
+
 
 def b_4x4(v):
     P = dict(L=4.0, W=1.8, R=0.42, c=0.46, zf=1.0, zb=1.2, zk=1.2, H=2.0, wb=0.27, at=0.31, re=0.96, rb=0.985, wbase=2.4, of=0.75, nose=0.15, w=0.3, pil=0.06)
@@ -766,10 +997,10 @@ FLEET = [
  ('qashqai', 'Nissan Qashqai', 'Cars', b_qashqai, [
      ('Arctic White', '#ecece8', '#3b4148'), ('Magnetic Blue', '#315778', '#202a34'),
      ('Sunset Copper', '#b56140', '#2b2929'), ('Storm Grey', '#636c73', '#252b30')]),
- ('v90', 'Volvo V90 Estate', 'Cars', b_v90, [
+ ('xc90', 'Volvo XC90', 'Cars', b_xc90, [
      ('Crystal White', '#ecebe5', '#29323a'), ('Denim Blue', '#405978', '#252b33'),
      ('Pine Green', '#345147', '#c5c4b9'), ('Osmium Grey', '#737a81', '#242b30')]),
- ('picasso', 'Citroën Picasso', 'Cars', b_picasso, [
+ ('picasso', 'Citroën Xsara Picasso', 'Cars', b_picasso, [
      ('Almond Green', '#9ba88b', '#ddd5c2'), ('Bordeaux', '#743c4c', '#d3c9b8'),
      ('Sky Blue', '#92bed0', '#3d464c'), ('Slate Silver', '#a8adb0', '#393f45')]),
 ]
