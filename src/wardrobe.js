@@ -21,9 +21,10 @@ const WARDROBE_KEY = 'joyridecity.wardrobe.v1';
 function loadWardrobe(){
   const outfit = Object.fromEntries(Object.entries(CLOTHING_SLOTS).map(([slot, def]) => [slot, def.starter]));
   const owned = new Set(Object.values(outfit));
-  let credits = 150;
+  let credits = 150, recovery = restoreRecovery();
   try {
     const saved = JSON.parse(localStorage.getItem(WARDROBE_KEY));
+    recovery = restoreRecovery(saved?.recovery);
     if (Number.isFinite(saved?.credits)) credits = Math.max(0, Math.floor(saved.credits));
     if (Array.isArray(saved?.owned)){
       for (const id of saved.owned) if (clothingById.has(id)) owned.add(id);
@@ -33,7 +34,7 @@ function loadWardrobe(){
       if (owned.has(id) && clothingById.get(id)?.category === slot) outfit[slot] = id;
     }
   } catch (_) {}
-  return { credits, owned:[...owned], outfit };
+  return { credits, owned:[...owned], outfit, recovery };
 }
 
 const wardrobe = loadWardrobe();

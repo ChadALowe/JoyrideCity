@@ -132,6 +132,30 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
     </div>
   </section>
 </div>
+<style>
+#recoveryHud{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(425px,calc(100vw - 370px));display:grid;gap:6px;z-index:7;pointer-events:none;font-size:8px;line-height:1.65}
+#recoveryHud [hidden],#recoveryHud[hidden]{display:none}
+#recoveryBar{display:flex;justify-content:center;align-items:center;gap:8px}
+#recoveryCash{color:#ffe0a0;background:#17292e;border:2px solid #7f8e82;padding:5px 8px}
+#recoveryHud button{pointer-events:auto;cursor:pointer;color:#fdf0d2;background:#2e4249;border:2px solid #7e948e;padding:7px;font:inherit;line-height:1.4}
+#recoveryHud button:disabled{opacity:.64;cursor:default}
+#recoveryJob{background:#17292ef2;border:2px solid #ce9e57;box-shadow:3px 3px 0 #10171899;padding:8px}
+#jobTitle{color:#ffe0a0;font-size:9px}
+#jobDetail{margin-top:4px}
+#jobActions{display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap}
+#recoveryHud #jobAction:not(:disabled){background:#eabb70;color:#232824;border-color:#ffe0a0}
+#jobDirection{margin-left:auto;display:flex;align-items:center;gap:4px;color:#ffe0a0;white-space:nowrap}
+#jobDirection span:first-child{display:inline-block;font: bold 17px monospace}
+@media(max-width:760px){#recoveryHud{width:min(285px,calc(100vw - 240px));font-size:7px;bottom:calc(10px + env(safe-area-inset-bottom))}#jobTitle{font-size:8px}#recoveryJob{padding:6px}}
+</style>
+<div id="recoveryHud" hidden>
+  <div id="recoveryJob" hidden>
+    <div id="jobTitle" aria-live="polite"></div>
+    <div id="jobDetail"></div>
+    <div id="jobActions"><button id="jobAction"></button><button id="cancelJob">Cancel</button><span id="jobDirection" hidden><span aria-hidden="true">↑</span><span></span></span></div>
+  </div>
+  <div id="recoveryBar"><button id="dispatchBtn" aria-keyshortcuts="J" aria-controls="recoveryJob" aria-expanded="false">Jobs · J</button><span id="recoveryCash"></span><button id="repairBtn" hidden>Repair · £25</button></div>
+</div>
 <div id="garage"><div id="gHead"><h2>GARAGE</h2><div id="gTabs"><button class="active" data-cat="All">ALL</button><button data-cat="Cars">CARS</button><button data-cat="Imports">IMPORTS</button><button data-cat="Vans">VANS</button><button data-cat="Emergency">EMERGENCY</button><button data-cat="Trucks">TRUCKS</button><button data-cat="Farm &amp; Bus">FARM &amp; BUS</button></div><button id="gClose">CLOSE ✕</button></div><div id="gGrid"></div></div>
 <div class="overlay" id="rotate"><h1>↻</h1><p>Rotate your phone to landscape</p></div>
 <style>

@@ -20,3 +20,9 @@ python3 src/build.py
 Get out of your car and walk to Threads. Use **F** or the on-screen action button at the door and at each display. Select an item to preview it, then buy or wear it to apply it. Your outfit, purchases and balance are saved in the browser.
 
 To add an item, add a record in `src/wardrobe.js` with a unique ID, category, name, price, style, colour and accent. Reuse a style for a new colourway or extend the corresponding garment builder for a new shape. The rack, fitting preview and walking character share those builders. Keep existing IDs stable so saved outfits still load, then run `python3 src/build.py`.
+
+### Tipton Recovery
+
+Press **J** or tap **Jobs** to open dispatch. Accept a call, follow the marker to the signed recovery bay at Fleet Depot, and stop to collect the loaner truck. Back up close to the stranded car and stop. Press **J** or tap **Winch car**, then drive the loaded truck back to the bay and deliver it. Calls rotate through four locations and vehicles with different payouts.
+
+The same wallet pays for clothes at Threads and £25 repairs at the recovery bay. Jobs, payouts and outfits survive a reload. **R** still puts a stuck vehicle back on the road. For vehicle damage, stop in the bay and select **Repair**.

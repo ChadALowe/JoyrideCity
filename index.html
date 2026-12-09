@@ -132,6 +132,30 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
     </div>
   </section>
 </div>
+<style>
+#recoveryHud{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(425px,calc(100vw - 370px));display:grid;gap:6px;z-index:7;pointer-events:none;font-size:8px;line-height:1.65}
+#recoveryHud [hidden],#recoveryHud[hidden]{display:none}
+#recoveryBar{display:flex;justify-content:center;align-items:center;gap:8px}
+#recoveryCash{color:#ffe0a0;background:#17292e;border:2px solid #7f8e82;padding:5px 8px}
+#recoveryHud button{pointer-events:auto;cursor:pointer;color:#fdf0d2;background:#2e4249;border:2px solid #7e948e;padding:7px;font:inherit;line-height:1.4}
+#recoveryHud button:disabled{opacity:.64;cursor:default}
+#recoveryJob{background:#17292ef2;border:2px solid #ce9e57;box-shadow:3px 3px 0 #10171899;padding:8px}
+#jobTitle{color:#ffe0a0;font-size:9px}
+#jobDetail{margin-top:4px}
+#jobActions{display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap}
+#recoveryHud #jobAction:not(:disabled){background:#eabb70;color:#232824;border-color:#ffe0a0}
+#jobDirection{margin-left:auto;display:flex;align-items:center;gap:4px;color:#ffe0a0;white-space:nowrap}
+#jobDirection span:first-child{display:inline-block;font: bold 17px monospace}
+@media(max-width:760px){#recoveryHud{width:min(285px,calc(100vw - 240px));font-size:7px;bottom:calc(10px + env(safe-area-inset-bottom))}#jobTitle{font-size:8px}#recoveryJob{padding:6px}}
+</style>
+<div id="recoveryHud" hidden>
+  <div id="recoveryJob" hidden>
+    <div id="jobTitle" aria-live="polite"></div>
+    <div id="jobDetail"></div>
+    <div id="jobActions"><button id="jobAction"></button><button id="cancelJob">Cancel</button><span id="jobDirection" hidden><span aria-hidden="true">↑</span><span></span></span></div>
+  </div>
+  <div id="recoveryBar"><button id="dispatchBtn" aria-keyshortcuts="J" aria-controls="recoveryJob" aria-expanded="false">Jobs · J</button><span id="recoveryCash"></span><button id="repairBtn" hidden>Repair · £25</button></div>
+</div>
 <div id="garage"><div id="gHead"><h2>GARAGE</h2><div id="gTabs"><button class="active" data-cat="All">ALL</button><button data-cat="Cars">CARS</button><button data-cat="Imports">IMPORTS</button><button data-cat="Vans">VANS</button><button data-cat="Emergency">EMERGENCY</button><button data-cat="Trucks">TRUCKS</button><button data-cat="Farm &amp; Bus">FARM &amp; BUS</button></div><button id="gClose">CLOSE ✕</button></div><div id="gGrid"></div></div>
 <div class="overlay" id="rotate"><h1>↻</h1><p>Rotate your phone to landscape</p></div>
 <style>
@@ -769,7 +793,10 @@ Object.assign(sun.shadow.camera, {left:-28,right:28,top:28,bottom:-28,near:1,far
 sun.shadow.bias = -0.002;
 scene.add(sun, sun.target);
 
+const RECOVERY_BAY = {x:-53,z:0};
+const recoveryGarage = {kind:'shed',x:-53,z:11,w:14,d:8,h:5.2,f:3,brick:0x4e6770,roof:0x263843};
 const Lo = makeLayout();
+Lo.houses.push(recoveryGarage);
 const phys = createWorld(Lo);
 const SPECS = FLEET.map(f => ({ id:f.id, L:f.L, W:f.W }));
 const town = makeTown(SPECS, 26, 44);
@@ -845,6 +872,14 @@ const groundTex = (() => {
     RC(DEPOT.x0, z-0.07, DEPOT.x1, z+0.07, '#e9e6d8');
   }
   RC(YARD.x1-6,-4,YARD.x1-3,4,'#d9c25a');
+  const {x:bx,z:bz} = RECOVERY_BAY;
+  RC(bx-5.9,bz-3.3,bx+5.9,bz+3.3,'#343d42');
+  for (const side of [-1,1]){
+    RC(bx-6,bz+side*3.25-.10,bx+6,bz+side*3.25+.10,'#efbd5d');
+    for (let n=-5;n<6;n+=1.1) RC(bx+n,bz+side*2.85-.18,bx+n+.55,bz+side*2.85+.18,'#efbd5d');
+  }
+  x.fillStyle='#fce3a0'; x.font='bold 9px monospace'; x.textAlign='center';
+  x.fillText('RECOVERY BAY',X(bx),X(bz+2));
   for (const b of Lo.bays){ RC(b.x-2.6,b.z-2.9,b.x-2.5,b.z+2.9,'#eceae0'); RC(b.x+2.5,b.z-2.9,b.x+2.6,b.z+2.9,'#eceae0'); }
   const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 1; return t;
 })();
@@ -902,6 +937,18 @@ vcMat.onBeforeCompile = sh => {
   sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\n if (dd > 2.2 && cd < 1.0) gl_FragColor.a = 0.5;');
 };
 const GLASS = 0x35566d, WHITE = 0xf1efe6, DARK = 0x2a2c33;
+{
+  const map = canvasTex(256,48,ctx=>{
+    ctx.fillStyle='#223239'; ctx.fillRect(0,0,256,48);
+    ctx.fillStyle='#eeb854'; ctx.fillRect(0,0,256,4); ctx.fillRect(0,44,256,4);
+    ctx.fillStyle='#fff0c7'; ctx.font='bold 24px monospace';
+    ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('TIPTON RECOVERY',128,25);
+  });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(9.6,1.8),new THREE.MeshBasicMaterial({map}));
+  sign.rotation.y = Math.PI;
+  sign.position.set(recoveryGarage.x,4.3,recoveryGarage.z-recoveryGarage.d/2-.11);
+  scene.add(sign);
+}
 const ryOf = f => Math.atan2([1,0,-1,0][f], [0,1,0,-1][f]);
 
 // ---------- buildings ----------
@@ -1128,9 +1175,10 @@ const WARDROBE_KEY = 'joyridecity.wardrobe.v1';
 function loadWardrobe(){
   const outfit = Object.fromEntries(Object.entries(CLOTHING_SLOTS).map(([slot, def]) => [slot, def.starter]));
   const owned = new Set(Object.values(outfit));
-  let credits = 150;
+  let credits = 150, recovery = restoreRecovery();
   try {
     const saved = JSON.parse(localStorage.getItem(WARDROBE_KEY));
+    recovery = restoreRecovery(saved?.recovery);
     if (Number.isFinite(saved?.credits)) credits = Math.max(0, Math.floor(saved.credits));
     if (Array.isArray(saved?.owned)){
       for (const id of saved.owned) if (clothingById.has(id)) owned.add(id);
@@ -1140,7 +1188,7 @@ function loadWardrobe(){
       if (owned.has(id) && clothingById.get(id)?.category === slot) outfit[slot] = id;
     }
   } catch (_) {}
-  return { credits, owned:[...owned], outfit };
+  return { credits, owned:[...owned], outfit, recovery };
 }
 
 const wardrobe = loadWardrobe();
@@ -1324,7 +1372,7 @@ function onCrash(e, ev){
   if (e === active){ shake = Math.min(1, shake + imp/16); crashSound(imp); if (before < 1 && e.damage >= 1) toast('WRECKED!'); else if (imp > 9) toast('CRASH!'); }
   else if (imp > 6) crashSound(imp*0.6);
   const oe = other.entity;
-  if (oe && oe.static && imp > 3.2 && !crashQ.includes(oe)) crashQ.push({ e:oe, imp, vx:(oe.x - c.x), vz:(oe.z - c.z) });
+  if (oe && oe.static && !oe.recoveryTarget && imp > 3.2 && !crashQ.includes(oe)) crashQ.push({ e:oe, imp, vx:(oe.x - c.x), vz:(oe.z - c.z) });
 }
 function flushCrashQ(){
   while (crashQ.length){
@@ -1527,6 +1575,9 @@ function labelCar(){ if (active) nameEl.textContent = `${active.spec.name} · ${
 function markSel(){ document.querySelectorAll('.card').forEach((c, k) => c.classList.toggle('sel', k === curIdx)); }
 // garage / ◀ ▶: swap what you are driving (or, on foot, drop a new one in front of you and hop in)
 function selectVehicle(i){
+  if (winch || (active && active===recoveryTruck && wardrobe.recovery.phase)){
+    toast('FINISH OR CANCEL THE RECOVERY CALL FIRST'); return;
+  }
   curIdx = (i + fleetCount) % fleetCount;
   let x = START.x, z = START.z, hd = START.hd;
   if (onFoot){ const p = walker.body.position; x = p.x + Math.sin(walker.face)*3.2; z = p.z + Math.cos(walker.face)*3.2; hd = walker.face; phys.world.removeBody(walker.body); }
@@ -1544,6 +1595,7 @@ function enterVehicle(e){
   setMode(false); labelCar(); markSel(); toast('GOT IN');
 }
 function exitVehicle(){
+  if (winch) return;
   if (Math.abs(speed) > 6){ toast('SLOW DOWN!'); return; }
   const c = active.car.chassis, f = c.quaternion.vmult(new CANNON.Vec3(0,0,1)), fl = Math.hypot(f.x, f.z) || 1, fx = f.x/fl, fz = f.z/fl;
   const off = active.spec.W/2 + 0.9, x = c.position.x + fz*off, z = c.position.z - fx*off;
@@ -1554,6 +1606,7 @@ function exitVehicle(){
 function findTarget(){
   const p = walker.body.position; let best = null, bd = 1.5;
   for (const e of vehicles){
+    if (e.recoveryTarget) continue;
     const q = vehPos(e), dx = p.x - q.x, dz = p.z - q.z; if (dx*dx + dz*dz > 150) continue;
     const yw = vehYaw(e), s = Math.sin(yw), cs = Math.cos(yw), hi = hullInfo(e.spec);
     const lx = dx*cs - dz*s, lz = dx*s + dz*cs - hi.cy;
@@ -1777,13 +1830,18 @@ addEventListener('keydown', e=>{
   if (e.code==='Escape'){ e.preventDefault(); if (shopPanelOpen) closeWardrobe(); else if (inShop) leaveClothingShop(); return; }
   if (shopPanelOpen) return;
   if (e.code==='KeyP') cycleRes(); if (e.code==='KeyR') resetToRoad(); if (e.code==='KeyO') toggleOutline(); if (e.code==='KeyM') toggleSound();
-  if (e.code==='KeyF'||e.code==='Enter') act();
+  if (e.code==='KeyJ' && !inShop && !garageVisible()){
+    if (wardrobe.recovery.phase || (dispatchOpen && !jobCard.hidden)) recoveryAction();
+    else toggleDispatch();
+  }
+  if (e.code==='KeyF'||(e.code==='Enter' && !e.target.closest?.('button'))) act();
   if (e.code==='KeyG' && !inShop) toggleGarage(); if (e.code==='KeyE'||e.code==='BracketRight') { if(!onFoot) selectVehicle(curIdx+1); } if (e.code==='KeyQ'||e.code==='BracketLeft') { if(!onFoot) selectVehicle(curIdx-1); }
 });
 addEventListener('keyup', e=>keys.delete(e.code));
 
 function cycleRes(){ resIdx = (resIdx+1)%RES.length; resize(); }
 function resetToRoad(){
+  if (winch) return;
   if (inShop){ closeWardrobe(); walker.body.position.set(shopEntry.x,WR+0.04,shopEntry.z); walker.body.velocity.set(0,0,0); walker.face=0; return; }
   const p = onFoot ? walker.body.position : player.chassis.position;
   let bi = 0, bj = 0, dv = 1e9, dh = 1e9;
@@ -1792,7 +1850,7 @@ function resetToRoad(){
   if (dv <= dh){ x = XS[bi] + LANE; z = Math.max(ZS[0]+14, Math.min(ZS[3]-14, p.z)); hd = 0; if (ZS.some(q => Math.abs(z-q) < 10)) z += 11; }
   else { z = ZS[bj] - LANE; x = Math.max(XS[0]+14, Math.min(XS[3]-14, p.x)); hd = Math.PI/2; if (XS.some(q => Math.abs(x-q) < 10)) x += 11; }
   if (onFoot){ walker.body.position.set(x + 4.5, 1, z); walker.body.velocity.set(0,0,0); return; }
-  resetCar(player, x, z, hd); repairEntity(active); toast('REPAIRED');
+  resetCar(player, x, z, hd); toast('BACK ON THE ROAD');
   Object.keys(lastSkid).forEach(k => delete lastSkid[k]);
 }
 document.getElementById('pixBtn').addEventListener('click', cycleRes);
@@ -1960,7 +2018,7 @@ function frame(){
   acc += dt;
   let n = 0;
   while (acc >= STEP && n < 4){
-    for (const e of vehicles){ if (!e.car) continue; if (e === active && !onFoot) speed = drive(e.car, inp, STEP); else drive(e.car, IDLE, STEP); }
+    for (const e of vehicles){ if (!e.car) continue; if (e === active && !onFoot) speed = drive(e.car, winch ? IDLE : inp, STEP); else drive(e.car, IDLE, STEP); }
     if (onFoot){ const v = walker.body.velocity, k = Math.min(1, STEP*14); v.x += (tvx - v.x)*k; v.z += (tvz - v.z)*k; speed = 0; }
     phys.world.step(STEP); acc -= STEP; n++;
     if (crashQ.length) flushCrashQ();
@@ -1985,6 +2043,7 @@ function frame(){
       if (w.isInContact && ((driven && (w.skidInfo < 0.7 || (offRoad && Math.abs(speed) > 5))) || drifting) && Math.random() < 0.5) puff(wp);
     });
   }
+  updateWinch(dt);
   const wp = walker.body.position;
   if (onFoot){
     if (wp.y < -30){ if (inShop) walker.body.position.set(shopEntry.x,WR+0.04,shopEntry.z); else walker.body.position.set(START.x + 3, 2, START.z); walker.body.velocity.set(0,0,0); }
@@ -2018,6 +2077,7 @@ function frame(){
   else { if (st.air > 0.6) toast(`AIR ${st.air.toFixed(1)}s!`); st.air = 0; }
   const dep = yardDist(focus.x, focus.z) < 0.5;
   if (dep && !st.depot) toast('FLEET DEPOT'); st.depot = dep;
+  updateRecoveryHud(focus,performance.now());
   const sn = inShop?'THREADS CLOTHING':streetAt(focus.x, focus.z); if (sn !== st.street){ st.street = sn; streetEl.textContent = sn.toUpperCase(); }
   const dt2 = onFoot ? '' : dmgText(); if (dt2 !== st.hud){ st.hud = dt2; dmgEl.textContent = dt2 || 'DMG'; dmgEl.classList.toggle('bad', !!active && active.damage > 0.6); }
   if (onFoot) updateAudio(0, false, 0, dt, null, false); else updateAudio(speed, inp.gas, slip, dt, active.spec, horn);
@@ -2032,6 +2092,278 @@ function frame(){
   renderer.setRenderTarget(rt); renderer.render(scene, camera);
   renderer.setRenderTarget(null); renderer.render(postScene, postCam);
 }
+
+// Each call has a curbside pickup, a compatible car and a flat fee.
+const RECOVERY_CALLS = [
+  { x:-9,  z:-34.7, heading:Math.PI/2, car:'mini', variant:1, pay:85 },
+  { x:45.3,z:-56,   heading:Math.PI,   car:'hatch', variant:2, pay:105 },
+  { x:70,  z:28.7,  heading:-Math.PI/2,car:'auditt', variant:0, pay:120 },
+  { x:14.7,z:-5,    heading:0,        car:'saloon', variant:2, pay:95 },
+];
+const REPAIR_PRICE = 25;
+const service = document.getElementById('recoveryHud');
+const dispatchBtn = document.getElementById('dispatchBtn');
+const jobCard = document.getElementById('recoveryJob');
+const jobTitle = document.getElementById('jobTitle');
+const jobDetail = document.getElementById('jobDetail');
+const jobAction = document.getElementById('jobAction');
+const cancelJob = document.getElementById('cancelJob');
+const jobDirection = document.getElementById('jobDirection');
+const repairBtn = document.getElementById('repairBtn');
+const recoveryCash = document.getElementById('recoveryCash');
+const towIndex = FLEET.findIndex(spec => spec.id==='tow')*4;
+let dispatchOpen = false;
+let stranded = null, recoveryTruck = null, recoveryLoad = null, winch = null;
+
+const waypoint = new THREE.Group();
+const markerMat = new THREE.MeshBasicMaterial({color:0xffc96b, depthWrite:false, transparent:true, opacity:.87});
+const waypointRing = new THREE.Mesh(new THREE.RingGeometry(2.55,2.72,24).rotateX(-Math.PI/2),markerMat);
+waypoint.add(waypointRing);
+const waypointArrow = new THREE.Mesh(new THREE.ConeGeometry(.38,.7,4).rotateX(Math.PI),markerMat);
+waypoint.add(waypointArrow);
+scene.add(waypoint);
+waypoint.visible = false;
+
+function restoreRecovery(saved){
+  const completed = Number.isSafeInteger(saved?.completed) && saved.completed>=0 ? saved.completed : 0;
+  const phase = ['garage','pickup','loaded'].includes(saved?.phase) ? saved.phase : null;
+  const stop = saved?.checkpoint;
+  const checkpoint = phase==='loaded' && stop && [stop.x,stop.z,stop.hd].every(Number.isFinite) &&
+    Math.abs(stop.x)<HALF-1 && Math.abs(stop.z)<HALF-1 ? {x:stop.x,z:stop.z,hd:stop.hd} : null;
+  return {completed, phase, checkpoint};
+}
+
+function recoveryCall(){
+  return RECOVERY_CALLS[wardrobe.recovery.completed % RECOVERY_CALLS.length];
+}
+function recoveryVehicleIndex(call){
+  return FLEET.findIndex(spec=>spec.id===call.car)*4+call.variant;
+}
+function setRecoveryPhase(phase,checkpoint=null){
+  wardrobe.recovery.phase = phase;
+  wardrobe.recovery.checkpoint = checkpoint;
+  saveWardrobe();
+}
+function distanceTo(point,target){ return Math.hypot(point.x-target.x,point.z-target.z); }
+function stationaryAt(point,radius){
+  if (!active?.car) return false;
+  const {position,velocity} = active.car.chassis;
+  return distanceTo(position,point)<=radius && Math.hypot(velocity.x,velocity.z)<1.2;
+}
+
+function putRecoveryTruckAt(bay,hd){
+  if (onFoot) phys.world.removeBody(walker.body);
+  if (recoveryTruck && vehicles.includes(recoveryTruck)){
+    resetCar(recoveryTruck.car,bay.x,bay.z,hd);
+  } else recoveryTruck = spawnEntity(towIndex,bay.x,bay.z,hd);
+  active = recoveryTruck;
+  player = active.car;
+  curIdx = active.idx;
+  setMode(false);
+  labelCar();
+  markSel();
+  speed = 0;
+  camTarget.copy(player.chassis.position);
+  look.copy(player.chassis.position);
+}
+
+function collectRecoveryTruck(){
+  const pickupPads = [-5.5,-10.5,-16].map(z=>({x:RECOVERY_BAY.x,z}));
+  // Leave the delivery bay clear, even when the player arrived in a long vehicle.
+  const clearance = pad => vehicles.reduce((best,e)=>{
+    if (e===recoveryTruck) return best;
+    return Math.min(best,distanceTo(vehPos(e),pad)-e.spec.L/2);
+  },Infinity);
+  const clearPad = pickupPads.find(pad=>clearance(pad)>4);
+  const fallback = pickupPads.reduce((best,pad)=>clearance(pad)>clearance(best) ? pad : best);
+  putRecoveryTruckAt(clearPad ?? fallback,Math.PI/2);
+}
+
+function reserveStrandedCar(call){
+  // Preserve the curb lane and remove any randomly parked car in the pickup space.
+  for (const e of vehicles.slice()){
+    if (e.static && !e.ai && distanceTo(e,call)<4.9) destroyEntity(e);
+  }
+  stranded = addParked(recoveryVehicleIndex(call),call.x,call.z,call.heading);
+  stranded.recoveryTarget = true;
+}
+
+function mountRecoveryLoad(load){
+  recoveryLoad = load;
+  recoveryTruck.group.add(load);
+  load.position.set(0,1.18-recoveryTruck.car.G,-1.19);
+  load.rotation.set(0,0,0);
+}
+
+function clearRecoveryTarget(){
+  if (stranded && vehicles.includes(stranded)) destroyEntity(stranded);
+  stranded = null;
+}
+function clearRecoveryLoad(){
+  if (winch) scene.remove(winch.model);
+  winch = null;
+  recoveryLoad?.removeFromParent();
+  recoveryLoad = null;
+}
+
+function restoreRecoveryJob(){
+  const phase = wardrobe.recovery.phase;
+  if (phase==='pickup'){
+    collectRecoveryTruck();
+    reserveStrandedCar(recoveryCall());
+  }
+  if (phase!=='loaded') return;
+  const call = recoveryCall();
+  const pickupBay = wardrobe.recovery.checkpoint ?? {
+    x:call.x+Math.sin(call.heading)*7.5,z:call.z+Math.cos(call.heading)*7.5,hd:call.heading,
+  };
+  putRecoveryTruckAt(pickupBay,pickupBay.hd);
+  const idx = recoveryVehicleIndex(call);
+  mountRecoveryLoad(staticVehicle(idx>>2,idx&3));
+}
+
+function recoveryAction(){
+  if (!ready || inShop || garageVisible()) return;
+  const {phase} = wardrobe.recovery;
+  const call = recoveryCall();
+  const focus = onFoot ? walker.body.position : active.car.chassis.position;
+  if (!phase && dispatchOpen){
+    setRecoveryPhase('garage');
+    toast('RECOVERY CALL ACCEPTED');
+  } else if (phase==='garage' && distanceTo(focus,RECOVERY_BAY)<=9 &&
+             (onFoot || stationaryAt(RECOVERY_BAY,9))){
+    collectRecoveryTruck();
+    reserveStrandedCar(call);
+    setRecoveryPhase('pickup');
+    toast('RECOVERY TRUCK READY');
+  } else if (phase==='pickup' && !winch && active===recoveryTruck && stationaryAt(call,9.3)){
+    const pos = player.chassis.position, heading = vehYaw(recoveryTruck);
+    const forward = (call.x-pos.x)*Math.sin(heading)+(call.z-pos.z)*Math.cos(heading);
+    const rearGap = distanceTo(call,{x:pos.x-3.2*Math.sin(heading),z:pos.z-3.2*Math.cos(heading)});
+    if (forward > -.5 || rearGap > 6.3){ toast('BACK THE TRUCK TOWARD THE CAR'); return; }
+    winch = {model:stranded.group, start:stranded.group.position.clone(), heading:stranded.hd, elapsed:0};
+    scene.add(winch.model);
+    phys.world.removeBody(stranded.body);
+    vehicles.splice(vehicles.indexOf(stranded),1);
+    stranded = null;
+  } else if (phase==='loaded' && active===recoveryTruck && stationaryAt(RECOVERY_BAY,6.5)){
+    clearRecoveryLoad();
+    wardrobe.credits += call.pay;
+    wardrobe.recovery = {completed:wardrobe.recovery.completed+1,phase:null};
+    saveWardrobe();
+    dispatchOpen = true;
+    toast(`RECOVERED · +£${call.pay}`);
+  }
+}
+
+function updateWinch(dt){
+  if (!winch) return;
+  winch.elapsed += dt;
+  const t = Math.min(1,winch.elapsed/1.5);
+  const destination = recoveryTruck.group.localToWorld(new THREE.Vector3(0,1.18-recoveryTruck.car.G,-1.19));
+  winch.model.position.copy(winch.start).lerp(destination,t*t*(3-2*t));
+  const hd = vehYaw(recoveryTruck), delta = hd-winch.heading;
+  winch.model.rotation.y = winch.heading+Math.atan2(Math.sin(delta),Math.cos(delta))*t;
+  if (t>=1){
+    mountRecoveryLoad(winch.model);
+    winch = null;
+    const {x,z} = recoveryTruck.car.chassis.position;
+    setRecoveryPhase('loaded',{x,z,hd:vehYaw(recoveryTruck)});
+    toast('LOADED · RETURN TO THE GARAGE');
+  }
+}
+
+function cancelRecovery(){
+  if (!wardrobe.recovery.phase || winch) return;
+  clearRecoveryTarget();
+  clearRecoveryLoad();
+  setRecoveryPhase(null);
+  dispatchOpen = false;
+  toast('RECOVERY CALL CANCELLED');
+}
+function repairAtRecovery(){
+  if (!ready || winch || inShop || garageVisible() || !stationaryAt(RECOVERY_BAY,6.5) || active.damage<=.001) return;
+  if (wardrobe.credits<REPAIR_PRICE) return;
+  wardrobe.credits-=REPAIR_PRICE;
+  repairEntity(active);
+  saveWardrobe();
+  toast(`REPAIRED · £${REPAIR_PRICE}`);
+}
+
+function garageVisible(){ return gEl.style.display==='flex'; }
+function toggleDispatch(){
+  if (!ready || inShop || garageVisible()) return;
+  dispatchOpen = !dispatchOpen;
+}
+dispatchBtn.addEventListener('click',toggleDispatch);
+jobAction.addEventListener('click',recoveryAction);
+cancelJob.addEventListener('click',cancelRecovery);
+repairBtn.addEventListener('click',repairAtRecovery);
+
+const hudText = (element,text) => { if (element.textContent!==text) element.textContent=text; };
+function updateRecoveryHud(focus,now){
+  const {phase,completed} = wardrobe.recovery;
+  const call = recoveryCall();
+  const carrying = phase==='loaded';
+  const usingTruck = active===recoveryTruck && !!active;
+  const nearService = distanceTo(focus,RECOVERY_BAY)<=9;
+  const repairAvailable = !winch && stationaryAt(RECOVERY_BAY,6.5) && active.damage>.001;
+  service.hidden = inShop || garageVisible();
+  jobCard.hidden = !dispatchOpen && !phase;
+  dispatchBtn.hidden = !!phase;
+  dispatchBtn.setAttribute('aria-expanded',String(!jobCard.hidden));
+  cancelJob.hidden = !phase || !!winch;
+  hudText(recoveryCash,`£${wardrobe.credits}`);
+  repairBtn.hidden = !repairAvailable;
+  repairBtn.disabled = wardrobe.credits<REPAIR_PRICE;
+  hudText(repairBtn,repairBtn.disabled ? `Repair needs £${REPAIR_PRICE}` : `Repair · £${REPAIR_PRICE}`);
+  let target, title, detail, action, enabled = false;
+  if (!phase){
+    title = completed ? 'Next recovery call' : 'Tipton Recovery';
+    detail = `${streetAt(call.x,call.z)} · £${call.pay}`;
+    action = 'Accept call'; enabled = true;
+  } else if (phase==='garage'){
+    target = RECOVERY_BAY;
+    title = 'Collect your truck';
+    detail = 'Head to the recovery bay at Fleet Depot.';
+    action = 'Collect truck'; enabled = nearService && (onFoot || stationaryAt(target,9));
+  } else if (winch){
+    title = 'Winching car onto the bed';
+    detail = 'Wait for the car to be secured.';
+    action = 'Winching…';
+  } else if (!usingTruck){
+    target = recoveryTruck && vehicles.includes(recoveryTruck) ? vehPos(recoveryTruck) : RECOVERY_BAY;
+    title = 'Return to your truck';
+    detail = 'Get back in the recovery truck to continue.';
+  } else if (carrying){
+    target = RECOVERY_BAY;
+    title = 'Deliver to Fleet Depot';
+    detail = `Stop in the recovery bay · £${call.pay}`;
+    action = 'Deliver car'; enabled = stationaryAt(target,6.5);
+  } else {
+    target = call;
+    title = `Recover the ${stranded.spec.name}`;
+    detail = `${streetAt(call.x,call.z)} · Back up near the car and stop.`;
+    action = 'Winch car'; enabled = stationaryAt(target,9.3);
+  }
+  hudText(jobTitle,title);
+  hudText(jobDetail,detail);
+  jobAction.hidden = !action;
+  jobAction.disabled = !enabled;
+  if (action) hudText(jobAction,action);
+  jobDirection.hidden = !target;
+  waypoint.visible = !!target && !inShop;
+  if (!target) return;
+  const dx = target.x-focus.x, dz = target.z-focus.z;
+  const distance = Math.hypot(dx,dz);
+  const direction = Math.atan2(dx*cR.x+dz*cR.z,dx*cU.x+dz*cU.z);
+  jobDirection.firstElementChild.style.transform = `rotate(${direction}rad)`;
+  hudText(jobDirection.lastElementChild,`${Math.round(distance)} m`);
+  waypoint.position.set(target.x,hgt(target.x,target.z)+.025,target.z);
+  waypointArrow.position.y = (target===RECOVERY_BAY ? 1.2 : 2.35)+Math.sin(now/240)*.18;
+  waypointArrow.rotation.y = now/500;
+}
+
 
 // ---------- load the Blender fleet, then start ----------
 const bytes = Uint8Array.from(atob(GLB_B64), c=>c.charCodeAt(0));
@@ -2050,6 +2382,7 @@ new GLTFLoader().parse(bytes.buffer, '', gltf => {
   fixedMat('Blue'); fixedMat('Amber');
   buildDepot(); buildParked(); buildAI(); buildPeds();
   selectVehicle(curIdx);
+  restoreRecoveryJob();
   camTarget.copy(player.chassis.position);
   walker.g.visible = false;
   resize();
