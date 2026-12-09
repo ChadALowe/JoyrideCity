@@ -314,7 +314,7 @@ export function makeLayout() {
   for (const s of roadSegs) {
     for (let p = s.a + 18; p < s.b - 14; p += 15) {
       const side = ((Math.round((p - s.a) / 15)) & 1) ? 1 : -1, o = 7.3 * side;
-      Lo.lamps.push(s.ax === 0 ? { x: p, z: s.c + o, side } : { x: s.c + o, z: p, side });
+      Lo.lamps.push(s.ax === 0 ? { x: p, z: s.c + o, side, axis:s.ax } : { x: s.c + o, z: p, side, axis:s.ax });
     }
     for (let p = s.a + 17; p < s.b - 17; p += 7.8) {
       if (r() > 0.38) continue;

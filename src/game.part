@@ -139,7 +139,7 @@ const groundTex = (() => {
   const RC = (x0,z0,x1,z1,col) => { x.fillStyle = col; const a = X(Math.min(x0,x1)), b = X(Math.min(z0,z1)); x.fillRect(a, b, Math.max(1, X(Math.max(x0,x1))-a), Math.max(1, X(Math.max(z0,z1))-b)); };
   const tile = (w,h,draw) => { const t = document.createElement('canvas'); t.width = w; t.height = h; draw(t.getContext('2d')); return x.createPattern(t,'repeat'); };
   const pave = tile(14,14,g => { g.fillStyle='#bcb9af'; g.fillRect(0,0,14,14); g.fillStyle='#a8a59b'; g.fillRect(13,0,1,14); g.fillRect(0,13,14,1); });
-  const asph = tile(16,16,g => { g.fillStyle='#3f414a'; g.fillRect(0,0,16,16); g.fillStyle='#464850'; g.fillRect(3,5,2,1); g.fillRect(11,11,2,1); g.fillRect(8,2,1,1); g.fillRect(2,13,1,1); });
+  const asph = tile(16,16,g => { g.fillStyle='#41454d'; g.fillRect(0,0,16,16); g.fillStyle='#474b52'; g.fillRect(3,5,2,1); g.fillRect(11,11,2,1); });
   for (let gx=0; gx<SIZE/4; gx++) for (let gz=0; gz<SIZE/4; gz++) RC(-HALF+gx*4,-HALF+gz*4,-HALF+gx*4+4,-HALF+gz*4+4, (gx+gz)&1 ? '#66a850' : '#6db056');
   // block interiors
   for (const b of Lo.blocks){
@@ -218,11 +218,33 @@ const groundTex = (() => {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 })();
+const lampHeight = 4.08;
+function lampHead(lamp){
+  const axis = lamp.axis;
+  return {x:lamp.x+(axis===1 ? -lamp.side*.5 : 0),z:lamp.z+(axis===0 ? -lamp.side*.5 : 0)};
+}
+// One emissive map lights the pavement under all the fixtures without extra shadow passes.
+const streetLightMap = canvasTex(768,768,ctx=>{
+  const scale=768/SIZE;
+  ctx.fillStyle='#000'; ctx.fillRect(0,0,768,768);
+  ctx.globalCompositeOperation='lighter';
+  for(const lamp of Lo.lamps){
+    const head=lampHead(lamp);
+    const x=(head.x+HALF)*scale,z=(head.z+HALF)*scale;
+    for(const [radius,color] of [[4.5,'#2b1a0e'],[3.35,'#50351b'],[2.1,'#684f28']]){
+      ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,z,radius*scale,radius*.86*scale,0,0,Math.PI*2);ctx.fill();
+    }
+  }
+});
+streetLightMap.wrapS = streetLightMap.wrapT = THREE.ClampToEdgeWrapping;
+streetLightMap.generateMipmaps = true;
+streetLightMap.minFilter = THREE.NearestMipmapLinearFilter;
+const streetGroundMat = toon({map:groundTex,emissive:0xffe9be,emissiveMap:streetLightMap,emissiveIntensity:0});
 {
   const g = new THREE.PlaneGeometry(SIZE, SIZE, SIZE/ELEM, SIZE/ELEM).rotateX(-Math.PI/2), p = g.attributes.position, uv = g.attributes.uv;
   for (let i=0;i<p.count;i++){ p.setY(i, hgt(p.getX(i), p.getZ(i))); uv.setXY(i, (p.getX(i)+HALF)/SIZE, 1-(p.getZ(i)+HALF)/SIZE); }
   g.computeVertexNormals();
-  const ground = new THREE.Mesh(g, toon({ map:groundTex })); ground.receiveShadow = true; scene.add(ground);
+  const ground = new THREE.Mesh(g,streetGroundMat); ground.receiveShadow = true; scene.add(ground);
   const outer = new THREE.Mesh(new THREE.PlaneGeometry(900,900).rotateX(-Math.PI/2), toon({ color:0x5c9e4c })); outer.position.y = -0.05; outer.receiveShadow = true; scene.add(outer);
 }
 
@@ -287,6 +309,24 @@ buildingMat.onBeforeCompile = sh => {
     `);
 };
 const GLASS = 0x35566d, WHITE = 0xf1efe6, DARK = 0x2a2c33;
+const shopfrontGlass = toon({vertexColors:true,emissive:0x9c6b3e,emissiveIntensity:0});
+shopfrontGlass.onBeforeCompile = buildingMat.onBeforeCompile;
+const SHOP_PALETTE = [
+  [0x7f4b43,0x6a3935,'GROCER'],[0x48645d,0x354f4a,'FLORIST'],
+  [0x66738b,0x404f68,'NEWS'],[0x96734a,0x695234,'BAKERY'],
+  [0x6d5c73,0x54465f,'RECORDS'],[0x4f6877,0x394e59,'HARDWARE'],
+];
+function shopfrontSign(text,width,position,heading){
+  const tex=canvasTex(256,48,ctx=>{
+    ctx.fillStyle='#f0dbab';ctx.fillRect(0,0,256,48);
+    ctx.fillStyle='#523d34';ctx.fillRect(4,4,248,2);ctx.fillRect(4,42,248,2);
+    ctx.font='bold 25px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,128,25,236);
+  });
+  const mat=new THREE.MeshBasicMaterial({map:tex});
+  mat.onBeforeCompile=buildingMat.onBeforeCompile;
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(width,.5),mat);
+  sign.position.set(...position);sign.rotation.y=heading;scene.add(sign);
+}
 {
   const map = canvasTex(256,48,ctx=>{
     ctx.fillStyle='#223239'; ctx.fillRect(0,0,256,48);
@@ -313,6 +353,8 @@ const ryOf = f => Math.atan2([1,0,-1,0][f], [0,1,0,-1][f]);
   let gb = new GB();
   const shade = (c, m) => { const o = new THREE.Color(c); o.multiplyScalar(m); return o.getHex(); };
   const win = (f, lx, y, w, h, z, col=GLASS) => { gb.box(...f(lx, y, z), w, h, 0.1, col, f.ry); };
+  const displays=new GB();
+  let shopIndex=0;
   for (const h of Lo.houses){
     const ry = ryOf(h.f), f0 = gb.frame(h.x, 0, h.z, ry), W = h.w, Dp = h.d, H = h.h;
     const at = (lx, y, lz) => f0(lx, y, lz);                       // local → world
@@ -327,11 +369,29 @@ const ryOf = f => Math.atan2([1,0,-1,0][f], [0,1,0,-1][f]);
       else { front(-W*0.22, 1.0, 1.2, 1.2, WHITE, 0.08); front(-W*0.22, 1.1, 0.95, 1.0, GLASS, 0.12); }
       for (const sx of [-1,1]){ front(sx*W*0.22, 3.4, 1.2, 1.4, WHITE, 0.08); front(sx*W*0.22, 3.5, 0.95, 1.2, GLASS, 0.12); }
     } else if (h.kind === 'shop'){
-      gb.box(h.x, 0, h.z, W, H, Dp, h.brick, ry); gb.box(h.x, H, h.z, W + 0.2, 0.5, Dp + 0.2, shade(h.brick, 0.75), ry);
-      front(-W*0.12, 0.4, W - 3.0, 2.5, GLASS, 0.1); front(W*0.37 - 0.0, 0.0, 1.2, 2.3, h.door, 0.12);
-      part(0, 3.0, Dp/2 + 0.22, W + 0.1, 0.95, 0.45, h.fascia); part(0, 3.15, Dp/2 + 0.46, W - 0.8, 0.6, 0.05, WHITE);
-      if (h.awning) part(-W*0.12, 2.75, Dp/2 + 0.9, W - 2.6, 0.18, 1.4, h.awning);
-      for (const y of [4.6, 7.0]) for (const sx of [-1,0,1]) if (y + 1.7 < H) { front(sx*W*0.3, y, 1.3, 1.6, WHITE, 0.08); front(sx*W*0.3, y + 0.1, 1.05, 1.4, GLASS, 0.12); }
+      const [trim,awning,label]=h.store==='threads' ? [0x655477,0x514365,'THREADS'] : SHOP_PALETTE[shopIndex++%SHOP_PALETTE.length];
+      const displayWidth=W-2.7, center=-.61;
+      gb.box(h.x,0,h.z,W,H,Dp,h.brick,ry);
+      gb.box(h.x,H,h.z,W+.2,.42,Dp+.2,shade(h.brick,.75),ry);
+      front(0,.10,W-.16,.34,shade(trim,.75),.07);
+      front(center,.43,displayWidth+.18,2.28,trim,.09);
+      for(const side of [-1,1]){
+        const lx=center+side*displayWidth*.249;
+        displays.box(...at(lx,.64,Dp/2+.112),displayWidth*.442,1.86,.053,0x526e76,ry);
+      }
+      front(center,1.13,displayWidth,.065,trim,.14);
+      front(W*.37,0,1.2,2.35,trim,.11);
+      displays.box(...at(W*.37,1.27,Dp/2+.136),.8,.86,.046,0x516b70,ry);
+      front(W*.37-.42,.95,.07,.12,0xd6b778,.18);
+      part(0,2.78,Dp/2+.15,W+.08,.80,.32,trim);
+      shopfrontSign(label,W-.68,at(0,3.18,Dp/2+.329),ry);
+      if (h.awning){
+        part(center,2.54,Dp/2+.48,displayWidth+.2,.20,.93,awning);
+        for(let n=0;n<4;n++) part(center+((n+.5)/4-.5)*displayWidth,2.43,Dp/2+.92,displayWidth*.12,.12,.055,0xdfc392);
+      }
+      for (const y of [4.6,7.0]) for (const sx of [-1,0,1]) if (y+1.7<H){
+        front(sx*W*.3,y,1.3,1.4,0xcfc4ab,.08);front(sx*W*.3,y+.09,1.03,1.17,GLASS,.13);
+      }
     } else if (h.kind === 'pub'){
       gb.box(h.x, 0, h.z, W, H - 1, Dp, h.brick, ry); gb.prism(h.x, H - 1, h.z, W + 0.5, 3.4, Dp + 0.8, h.roof, ry);
       for (const sx of [-1,0,1]) { front(sx*W*0.3, 0.8, 2.2, 1.6, WHITE, 0.08); front(sx*W*0.3, 0.95, 1.9, 1.4, 0xd9a43a, 0.12); front(sx*W*0.3, 4.2, 1.4, 1.5, WHITE, 0.08); front(sx*W*0.3, 4.3, 1.1, 1.3, GLASS, 0.12); }
@@ -380,9 +440,15 @@ const ryOf = f => Math.atan2([1,0,-1,0][f], [0,1,0,-1][f]);
   { const c = castleParts().find(p => p.k === 'keep'); gb.box(c.x, CASTLE.H + c.h, c.z, 0.15, 2.6, 0.15, 0x333333); gb.box(c.x + 0.7, CASTLE.H + c.h + 1.5, c.z, 1.3, 0.9, 0.06, 0xd23a2e); }
   // Large buildings cast street shadows. Their walls use the authored face colours.
   gb.mesh(buildingMat).receiveShadow = false;
+  displays.mesh(shopfrontGlass,false).receiveShadow = false;
   gb = new GB();
   // lamp posts, post boxes, phone boxes, bus shelters, signal poles, beacons
-  for (const l of Lo.lamps){ gb.box(l.x, 0, l.z, 0.18, 4.2, 0.18, 0x3a3d44); gb.box(l.x - l.side*0.0, 4.1, l.z, 0.9, 0.14, 0.14, 0x3a3d44); gb.box(l.x, 4.0, l.z, 0.5, 0.18, 0.3, 0xffe9a8); }
+  for(const lamp of Lo.lamps){
+    const head=lampHead(lamp), axis=lamp.axis;
+    gb.box(lamp.x,0,lamp.z,.155,4.22,.155,0x43474b);
+    gb.box((lamp.x+head.x)/2,lampHeight,(lamp.z+head.z)/2,axis===1?.65:.12,.13,axis===0?.65:.12,0x43474b);
+    gb.box(head.x,lampHeight+.035,head.z,.40,.16,.27,0x373d43);
+  }
   for (const f of Lo.furn){
     if (f.kind === 'post'){ gb.cyl(f.x, 0, f.z, 0.32, 1.25, 0xd23a2e, 8, 0xd23a2e); gb.box(f.x, 0.8, f.z + 0.31, 0.3, 0.06, 0.04, 0x1b1b1f); }
     else if (f.kind === 'phone'){ gb.box(f.x, 0, f.z, 1.0, 2.5, 1.0, 0xd23a2e); gb.box(f.x, 0.8, f.z + 0.5, 0.7, 1.4, 0.05, GLASS); gb.box(f.x + 0.5, 0.8, f.z, 0.05, 1.4, 0.7, GLASS); gb.box(f.x - 0.5, 0.8, f.z, 0.05, 1.4, 0.7, GLASS); gb.box(f.x, 2.5, f.z, 1.1, 0.15, 1.1, 0xa82a22); }
@@ -477,8 +543,19 @@ function fixedMat(name){
   if (!m){ const s = srcMats[name]; m = toon({ color:s.color.clone(), emissive:s.emissive.clone(), emissiveIntensity:s.emissiveIntensity||0 }); toonCache.set('f:'+name, m); if (name==='Blue') blueMat = m; if (name==='Amber') amberMat = m; }
   return m;
 }
+function bodyPaint(hex){
+  const key='body:'+hex;
+  if(!toonCache.has(key)){
+    const color=new THREE.Color(hex);
+    // Lift the near-black finish just enough to separate it from tyres and glass.
+    const lift=1-THREE.MathUtils.smoothstep(.2126*color.r+.7152*color.g+.0722*color.b,.016,.095);
+    color.lerp(new THREE.Color(0x52617a),lift*.13);
+    toonCache.set(key,toon({color}));
+  }
+  return toonCache.get(key);
+}
 function vehicleMaterial(name, spec, variant){
-  return name.startsWith('Paint') ? paintMat(variant.paint) :
+  return name.startsWith('Paint') ? bodyPaint(variant.paint) :
     name.startsWith('Accent') ? paintMat(variant.accent) :
     name === 'Flag' ? (spec.id==='mini' && variant===spec.variants[2] ? jackMat : paintMat(variant.accent)) :
     fixedMat(name);
@@ -1040,7 +1117,14 @@ const pedVar = [];
   for (let v=0; v<12; v++){
     const b = new GB(), l = new GB(), shirt = SH[v], tr = TR[v%6], hair = HR[(v*5)%6], skin = SK[(v*7)%4];
     b.box(0,0.44,0,0.44,0.4,0.26,shirt); b.box(-0.28,0.46,0,0.12,0.36,0.14,shirt); b.box(0.28,0.46,0,0.12,0.36,0.14,shirt); b.box(0,0.84,0,0.27,0.27,0.27,skin); b.box(0,1.0,-0.01,0.29,0.11,0.29,hair); b.box(0,0.86,-0.11,0.29,0.18,0.08,hair);
-    l.box(0,-0.42,0,0.17,0.42,0.19,tr);
+    // Make clothing, hands and shoes read as separate shapes at driving zoom.
+    for(const side of [-1,1]){
+      b.box(side*.28,.435,.015,.126,.095,.147,skin);
+      if(v%3===1) b.box(side*.1,.58,.134,.096,.046,.014,0xd1bc94);
+    }
+    l.box(0,-.37,0,.17,.37,.19,tr);
+    l.box(0,-.435,.042,.194,.075,.263,0x242831);
+    l.box(0,-.445,.057,.196,.018,.239,0x77716b);
     pedVar.push([b.geo(), l.geo()]);
   }
 }

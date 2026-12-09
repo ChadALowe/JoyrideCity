@@ -1,7 +1,10 @@
-let venueInside=null, trial=null, dayClock=.28;
+let venueInside=null, trial=null, dayClock=.375;
 const shopHudLabel = document.getElementById('shopHudLabel');
 const baseSky = new THREE.Color(0x8fc4e8);
-const nightSky = new THREE.Color(0x17283e);
+const nightSky = new THREE.Color(0x182739);
+const dayFill = new THREE.Color(0xe4edfa), nightFill = new THREE.Color(0xaac3ed);
+const dayBounce = new THREE.Color(0x676253), nightBounce = new THREE.Color(0x414b68);
+const daySun = new THREE.Color(0xffefdc), eveningSun = new THREE.Color(0xffc390);
 
 function prepareVenueSites(){
   const works=Lo.houses.find(h=>h.kind==='shed' && h.f===3);
@@ -151,26 +154,41 @@ function trialUpdate(focus,dt){
 function updateDistrictTime(dt){
   const timeHud=document.getElementById('timeHud');
   if (!inShop) dayClock=(dayClock+dt/300)%1;
-  const darkness=.5-.5*Math.cos((dayClock-.27)*Math.PI*2);
+  const hours=dayClock*24;
+  const daylight=THREE.MathUtils.smoothstep(hours,5.6,8.1)*(1-THREE.MathUtils.smoothstep(hours,18.1,20.55));
+  const darkness=1-daylight;
+  const lampGlow=THREE.MathUtils.smoothstep(darkness,.25,.9);
   const minutes=Math.floor(dayClock*1440);
   const time=`${String(Math.floor(minutes/60)).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}`;
   hudText(timeHud,time);
-  if (inShop){hemi.intensity=1.5;sun.intensity=2.2;return;}
-  scene.background = cityBackground;
-  cityBackground.copy(baseSky).lerp(nightSky,darkness*.92);
-  hemi.intensity=1.5-.75*darkness;sun.intensity=2.2-1.85*darkness;
+  if (inShop){
+    hemi.color.copy(dayFill);hemi.groundColor.copy(dayBounce);hemi.intensity=1.55;
+    sun.color.copy(daySun);sun.intensity=2.05;
+    return;
+  }
+  scene.background=cityBackground;
+  cityBackground.copy(baseSky).lerp(nightSky,darkness);
+  hemi.color.copy(dayFill).lerp(nightFill,darkness);
+  hemi.groundColor.copy(dayBounce).lerp(nightBounce,darkness);
+  hemi.intensity=1.56-.57*darkness;
+  sun.color.copy(daySun).lerp(eveningSun,Math.sin(daylight*Math.PI)*.8);
+  sun.intensity=.28+1.85*daylight;
   town.night=darkness>.68;
-  districtLamps.visible=town.night;
+  streetGroundMat.emissiveIntensity=lampGlow*.88;
+  shopfrontGlass.emissiveIntensity=lampGlow*.64;
+  lampBulbMat.color.copy(unlitBulb).lerp(litBulb,lampGlow);
 }
-const districtLamps=new THREE.Group();
-districtLamps.add(new THREE.InstancedMesh(new THREE.SphereGeometry(.16,6,4),
-  new THREE.MeshBasicMaterial({color:0xffde8d}),Lo.lamps.length));
+const unlitBulb=new THREE.Color(0xb3a58b),litBulb=new THREE.Color(0xffdf9b);
+const lampBulbMat=new THREE.MeshBasicMaterial({color:unlitBulb});
+const bulbs=new THREE.InstancedMesh(new THREE.BoxGeometry(.31,.047,.193),lampBulbMat,Lo.lamps.length);
 {
-  const lamp = districtLamps.children[0], matrix = new THREE.Matrix4();
-  Lo.lamps.forEach((p,i)=>lamp.setMatrixAt(i,matrix.makeTranslation(p.x,5.1,p.z)));
+  const matrix=new THREE.Matrix4();
+  Lo.lamps.forEach((lamp,i)=>{
+    const {x,z}=lampHead(lamp);
+    bulbs.setMatrixAt(i,matrix.makeTranslation(x,lampHeight+.012,z));
+  });
 }
-districtLamps.visible=false;
-scene.add(districtLamps);
+scene.add(bulbs);
 let nextTrafficAdjust=0;
 function updateTrafficDensity(dt,focus){
   if (inShop || (nextTrafficAdjust-=dt)>0) return;
