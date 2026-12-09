@@ -1011,14 +1011,18 @@ def b_tow(v):
     cab(v, 3.2, 1.2, 0.65, 1.6, 2.7, W, 'Paint', rake=0.2)
     box(v, 2.2, 2.5, 2.7, 2.92, 0.5, 'Amber', x=0)
     chassis(v, -3.4, 1.4, 0.55, 1.0)
-    box(v, -3.4, 1.0, 1.0, 1.15, W, 'Accent')
-    for s in (-1, 1): box(v, -3.4, 1.0, 1.15, 1.3, 0.08, 'Trim', x=s*(W/2-0.04))
-    box(v, 0.9, 1.1, 1.15, 2.3, W, 'Paint'); box(v, 0.7, 1.0, 1.5, 1.9, 0.5, 'Trim')
-    for i in range(8): box(v, -3.4+i*0.5, -3.35+i*0.5, 1.15, 1.17, W, 'Yellow' if i % 2 == 0 else 'Trim')
-    rear_lights(v, -3.4, 1.25, W)
+    deck = V(v.id, v.paint, v.accent)
+    deck.m = v.m
+    box(deck, -3.4, 1.0, 1.0, 1.15, W, 'Accent')
+    for s in (-1, 1): box(deck, -3.4, 1.0, 1.15, 1.3, 0.08, 'Trim', x=s*(W/2-0.04))
+    box(deck, 0.9, 1.0, 1.15, 1.7, W, 'Paint')
+    box(deck, 0.7, 0.97, 1.15, 1.43, 0.5, 'Trim')
+    for i in range(8): box(deck, -3.4+i*0.5, -3.35+i*0.5, 1.15, 1.17, W, 'Yellow' if i % 2 == 0 else 'Trim')
+    finish(deck, 'v_tow_deck')
+    rear_lights(v, -3.4, 1.15, W)
     ax = [axle(2.1, R, W, 0.3, 1, 0), axle(-1.9, R, W, 0.3, 0, 1)]
     arches(v, ax, W)
-    return dict(L=6.6, W=W, H=2.9, axles=ax, hull=[[-3.4, 3.2, 0.5, 1.15, W], [1.2, 3.2, 1.15, 2.7, W]], mass=900, power=0.7, vmax=24)
+    return dict(L=6.6, W=W, deck=dict(front=1.0, rear=-3.4, height=1.17, load=-2.19, travel=0.95), H=2.9, axles=ax, hull=[[-3.4, 3.2, 0.5, 1.15, W], [1.2, 3.2, 1.15, 2.7, W]], mass=900, power=0.7, vmax=24)
 
 def b_tractor(v):
     R1, R2 = 0.82, 0.52

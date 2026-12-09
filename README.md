@@ -23,6 +23,6 @@ To add an item, add a record in `src/wardrobe.js` with a unique ID, category, na
 
 ### Tipton Recovery
 
-Press **J** or tap **Jobs** to open dispatch. Accept a call, follow the marker to the signed recovery bay at Fleet Depot, and stop to collect the loaner truck. Back up close to the stranded car and stop. Press **J** or tap **Winch car**, then drive the loaded truck back to the bay and deliver it. Calls rotate through four locations and vehicles with different payouts.
+Press **J** or tap **Jobs** to open dispatch. Accept a call, follow the marker to the signed recovery bay at Fleet Depot, and stop to collect the loaner truck. Line up the rear of the truck with the stranded car and stop with room for the ramp. Press **J** or tap **Winch car** to lower the flatbed and roll the car aboard. Once the bed is level, drive back to the bay to deliver it. Calls rotate through four locations and vehicles with different payouts.
 
 The same wallet pays for clothes at Threads and £25 repairs at the recovery bay. Jobs, payouts and outfits survive a reload. **R** still puts a stuck vehicle back on the road. For vehicle damage, stop in the bay and select **Repair**.

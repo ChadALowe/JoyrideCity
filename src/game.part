@@ -418,14 +418,33 @@ function fixedMat(name){
   if (!m){ const s = srcMats[name]; m = toon({ color:s.color.clone(), emissive:s.emissive.clone(), emissiveIntensity:s.emissiveIntensity||0 }); toonCache.set('f:'+name, m); if (name==='Blue') blueMat = m; if (name==='Amber') amberMat = m; }
   return m;
 }
+function vehicleMaterial(name, spec, variant){
+  return name.startsWith('Paint') ? paintMat(variant.paint) :
+    name.startsWith('Accent') ? paintMat(variant.accent) :
+    name === 'Flag' ? (spec.id==='mini' && variant===spec.variants[2] ? jackMat : paintMat(variant.accent)) :
+    fixedMat(name);
+}
 function vehicleMats(t, v){
-  const k = t*4+v; let a = matsCache.get(k);
-  if (!a){
-    const spec = FLEET[t], vr = spec.variants[v];
-    a = tpl[t].names.map(n => n.startsWith('Paint') ? paintMat(vr.paint) : n.startsWith('Accent') ? paintMat(vr.accent) : n === 'Flag' ? (spec.id==='mini' && v===2 ? jackMat : paintMat(vr.accent)) : fixedMat(n));
-    matsCache.set(k, a);
+  const key = t*4+v;
+  if (!matsCache.has(key)){
+    const spec = FLEET[t];
+    matsCache.set(key,tpl[t].names.map(name=>vehicleMaterial(name,spec,spec.variants[v])));
   }
-  return a;
+  return matsCache.get(key);
+}
+function vehicleDeck(t,v,group,groundOffset=0){
+  const spec = FLEET[t];
+  if (!spec.deck) return null;
+  const {front,height} = spec.deck, template = tpl[t].deck;
+  const pivot = new THREE.Group();
+  const mesh = new THREE.Mesh(template.geo,template.names.map(name=>vehicleMaterial(name,spec,spec.variants[v])));
+  mesh.rotation.y = Math.PI;
+  mesh.position.set(0,-height,-front);
+  mesh.castShadow = mesh.receiveShadow = true;
+  pivot.add(mesh);
+  pivot.position.set(0,height-groundOffset,front);
+  group.add(pivot);
+  return pivot;
 }
 const wheelGeo = (() => {
   const parts = [];
@@ -441,6 +460,7 @@ function makeWheel(R, w){ const m = new THREE.Mesh(wheelGeo, wheelMat); m.scale.
 function staticVehicle(t, v){
   const spec = FLEET[t], g = new THREE.Group();
   const body = new THREE.Mesh(tpl[t].geo, vehicleMats(t, v)); body.rotation.y = Math.PI; body.castShadow = body.receiveShadow = true; g.add(body);
+  vehicleDeck(t,v,g);
   g.userData.wheels = [];
   for (const a of spec.axles) for (const s of [1,-1]){ const w = makeWheel(a.R, a.w); w.position.set(s*a.x, a.R, a.y); g.add(w); g.userData.wheels.push({ m:w, R:a.R }); }
   return g;
@@ -461,7 +481,8 @@ function spawnEntity(idx, x, z, hd, dmg = 0){
   const mesh = new THREE.Mesh(tpl[t].geo, vehicleMats(t, v)); mesh.rotation.y = Math.PI; mesh.position.y = -car.G; mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
   const wheels = [];
   for (const a of spec.axles) for (let s=0;s<2;s++){ const w = makeWheel(a.R, a.w); scene.add(w); wheels.push(w); }
-  const e = { idx, spec, car, group, mesh, wheels, static:false, damage:dmg, smokeT:0 };
+  const deck = vehicleDeck(t,v,group,car.G);
+  const e = { idx, spec, car, group, mesh, wheels, deck, static:false, damage:dmg, smokeT:0 };
   car.damage = dmg; car.chassis.entity = e;
   car.chassis.addEventListener('collide', ev => onCrash(e, ev));
   vehicles.push(e); return e;
@@ -1268,8 +1289,8 @@ __RECOVERY__
 // ---------- load the Blender fleet, then start ----------
 const bytes = Uint8Array.from(atob(GLB_B64), c=>c.charCodeAt(0));
 new GLTFLoader().parse(bytes.buffer, '', gltf => {
-  FLEET.forEach((spec, t) => {
-    const node = gltf.scene.getObjectByName('v_'+spec.id), geoms = [], names = [];
+  function importFleetPart(name){
+    const node = gltf.scene.getObjectByName(name), geoms = [], names = [];
     node.traverse(o => {
       if (!o.isMesh) return;
       const s = o.geometry, g = new THREE.BufferGeometry();
@@ -1277,7 +1298,12 @@ new GLTFLoader().parse(bytes.buffer, '', gltf => {
       g.setAttribute('uv', s.attributes.uv || new THREE.BufferAttribute(new Float32Array(s.attributes.position.count*2), 2));
       g.setIndex(s.index); geoms.push(g); names.push(o.material.name); srcMats[o.material.name] = o.material;
     });
-    tpl[t] = { geo: mergeGeometries(geoms, true), names };
+    return { geo:mergeGeometries(geoms,true), names };
+  }
+  FLEET.forEach((spec,t)=>{
+    const name = 'v_'+spec.id;
+    tpl[t] = importFleetPart(name);
+    if (spec.deck) tpl[t].deck = importFleetPart(name+'_deck');
   });
   fixedMat('Blue'); fixedMat('Amber');
   buildDepot(); buildParked(); buildAI(); buildPeds();

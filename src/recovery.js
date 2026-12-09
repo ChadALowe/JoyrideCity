@@ -93,19 +93,77 @@ function reserveStrandedCar(call){
   stranded.recoveryTarget = true;
 }
 
-function mountRecoveryLoad(load){
-  recoveryLoad = load;
-  recoveryTruck.group.add(load);
-  load.position.set(0,1.18-recoveryTruck.car.G,-1.19);
-  load.rotation.set(0,0,0);
+const WINCH_LOWER = 1.15, WINCH_ROLL = 2.55, WINCH_STOW = 1.15;
+const RAMP_LIFT = .55;
+const winchScratch = new THREE.Vector3();
+const rampEase = t => { const u = THREE.MathUtils.clamp(t,0,1); return u*u*(3-2*u); };
+
+function positionRecoveryDeck(slide,tilt,lift=0){
+  const {spec,deck,car} = recoveryTruck;
+  deck.position.y = spec.deck.height-car.G+lift;
+  deck.position.z = spec.deck.front - slide*spec.deck.travel;
+  deck.rotation.x = -tilt;
 }
 
+function mountRecoveryLoad(load,reverse){
+  recoveryLoad = load;
+  recoveryTruck.deck.add(load);
+  load.position.set(0,.012,recoveryTruck.spec.deck.load);
+  load.rotation.set(0,reverse ? Math.PI : 0,0);
+}
+
+function reverseLoad(call,heading){
+  return Math.cos(call.heading-heading)<0;
+}
+
+function beginWinch(call){
+  const truck = recoveryTruck, hd = vehYaw(truck);
+  const pos = truck.car.chassis.position;
+  const dx = call.x-pos.x, dz = call.z-pos.z;
+  const rearSpace = -(dx*Math.sin(hd)+dz*Math.cos(hd));
+  const lateral = Math.abs(dx*Math.cos(hd)-dz*Math.sin(hd));
+  const reverse = reverseLoad(call,hd), sign = reverse ? -1 : 1;
+  const leadingEnd = Math.max(...stranded.spec.hull.map(([back,front])=>reverse ? -back : front));
+  const rampRear = truck.spec.deck.rear-truck.spec.deck.travel;
+  if (lateral>1.65 || Math.abs(Math.cos(call.heading-hd))<.76 || rearSpace < -rampRear+leadingEnd+.12){
+    toast('LEAVE ROOM AND LINE UP THE REAR OF THE TRUCK'); return;
+  }
+
+  const model = stranded.group;
+  truck.group.attach(model);
+  const start = model.position.clone();
+  const {front,height} = truck.spec.deck;
+  const pivotY = height-truck.car.G+RAMP_LIFT;
+  const rampTip = truck.group.localToWorld(winchScratch.set(0,pivotY,rampRear));
+  const drop = rampTip.y-hgt(rampTip.x,rampTip.z)-.035;
+  const tilt = Math.asin(THREE.MathUtils.clamp(drop/(front-truck.spec.deck.rear),.12,.43));
+  const axles = stranded.spec.axles.map(a=>a.y*sign);
+  winch = {
+    model, start, reverse, tilt, elapsed:0, previousZ:start.z, previousX:start.x,
+    heading:Math.atan2(Math.sin(stranded.hd-hd),Math.cos(stranded.hd-hd)),
+    backAxle:Math.min(...axles), frontAxle:Math.max(...axles),
+  };
+  phys.world.removeBody(stranded.body);
+  vehicles.splice(vehicles.indexOf(stranded),1);
+  stranded = null;
+}
+
+function rampSurfaceAt(truck,x,z){
+  const world = truck.group.localToWorld(winchScratch.set(x,0,z));
+  world.y = hgt(world.x,world.z);
+  const ground = truck.group.worldToLocal(world).y;
+  const {deck,spec} = truck;
+  const angle = -deck.rotation.x;
+  const tip = deck.position.z+(spec.deck.rear-spec.deck.front)*Math.cos(angle);
+  return z<tip ? ground : Math.max(ground,deck.position.y+(z-deck.position.z)*Math.tan(angle));
+}
 function clearRecoveryTarget(){
   if (stranded && vehicles.includes(stranded)) destroyEntity(stranded);
   stranded = null;
 }
 function clearRecoveryLoad(){
-  if (winch) scene.remove(winch.model);
+  winch?.model.removeFromParent();
+  if (recoveryTruck?.deck) positionRecoveryDeck(0,0);
   winch = null;
   recoveryLoad?.removeFromParent();
   recoveryLoad = null;
@@ -124,7 +182,7 @@ function restoreRecoveryJob(){
   };
   putRecoveryTruckAt(pickupBay,pickupBay.hd);
   const idx = recoveryVehicleIndex(call);
-  mountRecoveryLoad(staticVehicle(idx>>2,idx&3));
+  mountRecoveryLoad(staticVehicle(idx>>2,idx&3),reverseLoad(call,pickupBay.hd));
 }
 
 function recoveryAction(){
@@ -142,15 +200,7 @@ function recoveryAction(){
     setRecoveryPhase('pickup');
     toast('RECOVERY TRUCK READY');
   } else if (phase==='pickup' && !winch && active===recoveryTruck && stationaryAt(call,9.3)){
-    const pos = player.chassis.position, heading = vehYaw(recoveryTruck);
-    const forward = (call.x-pos.x)*Math.sin(heading)+(call.z-pos.z)*Math.cos(heading);
-    const rearGap = distanceTo(call,{x:pos.x-3.2*Math.sin(heading),z:pos.z-3.2*Math.cos(heading)});
-    if (forward > -.5 || rearGap > 6.3){ toast('BACK THE TRUCK TOWARD THE CAR'); return; }
-    winch = {model:stranded.group, start:stranded.group.position.clone(), heading:stranded.hd, elapsed:0};
-    scene.add(winch.model);
-    phys.world.removeBody(stranded.body);
-    vehicles.splice(vehicles.indexOf(stranded),1);
-    stranded = null;
+    beginWinch(call);
   } else if (phase==='loaded' && active===recoveryTruck && stationaryAt(RECOVERY_BAY,6.5)){
     clearRecoveryLoad();
     wardrobe.credits += call.pay;
@@ -163,17 +213,43 @@ function recoveryAction(){
 
 function updateWinch(dt){
   if (!winch) return;
-  winch.elapsed += dt;
-  const t = Math.min(1,winch.elapsed/1.5);
-  const destination = recoveryTruck.group.localToWorld(new THREE.Vector3(0,1.18-recoveryTruck.car.G,-1.19));
-  winch.model.position.copy(winch.start).lerp(destination,t*t*(3-2*t));
-  const hd = vehYaw(recoveryTruck), delta = hd-winch.heading;
-  winch.model.rotation.y = winch.heading+Math.atan2(Math.sin(delta),Math.cos(delta))*t;
-  if (t>=1){
-    mountRecoveryLoad(winch.model);
+  const {model,tilt,start,reverse,backAxle,frontAxle} = winch;
+  const truck = recoveryTruck;
+  const t = winch.elapsed += dt;
+  if (t<WINCH_LOWER){
+    const lower = rampEase((t-.26)/(WINCH_LOWER-.26));
+    positionRecoveryDeck(rampEase(t/.68),tilt*lower,RAMP_LIFT*lower);
+    return;
+  }
+  const rollTime = t-WINCH_LOWER;
+  if (rollTime<WINCH_ROLL){
+    positionRecoveryDeck(1,tilt,RAMP_LIFT);
+    const u = rampEase(rollTime/WINCH_ROLL);
+    const x = start.x*(1-rampEase(u*2.6));
+    const destZ = truck.deck.position.z+truck.spec.deck.load*Math.cos(tilt);
+    const z = THREE.MathUtils.lerp(start.z,destZ,u);
+    const back = rampSurfaceAt(truck,x,z+backAxle);
+    const front = rampSurfaceAt(truck,x,z+frontAxle);
+    const angle = Math.atan2(front-back,frontAxle-backAxle);
+    const y = back - backAxle*Math.tan(angle);
+    model.position.set(x,y+.01,z);
+    const endYaw = reverse ? (winch.heading<0 ? -Math.PI : Math.PI) : 0;
+    model.rotation.set(-angle,THREE.MathUtils.lerp(winch.heading,endYaw,rampEase(u*2.6)),0);
+    const distance = Math.hypot(z-winch.previousZ,x-winch.previousX);
+    for (const {m,R} of model.userData.wheels) m.rotation.x += distance*(reverse ? -1 : 1)/R;
+    winch.previousZ = z;
+    winch.previousX = x;
+    return;
+  }
+
+  if (!recoveryLoad) mountRecoveryLoad(model,reverse);
+  const stow = rollTime-WINCH_ROLL;
+  const lower = 1-rampEase(stow/.82);
+  positionRecoveryDeck(1-rampEase((stow-.4)/(WINCH_STOW-.4)),tilt*lower,RAMP_LIFT*lower);
+  if (stow>=WINCH_STOW){
     winch = null;
-    const {x,z} = recoveryTruck.car.chassis.position;
-    setRecoveryPhase('loaded',{x,z,hd:vehYaw(recoveryTruck)});
+    const {x,z} = truck.car.chassis.position;
+    setRecoveryPhase('loaded',{x,z,hd:vehYaw(truck)});
     toast('LOADED · RETURN TO THE GARAGE');
   }
 }
@@ -233,9 +309,9 @@ function updateRecoveryHud(focus,now){
     detail = 'Head to the recovery bay at Fleet Depot.';
     action = 'Collect truck'; enabled = nearService && (onFoot || stationaryAt(target,9));
   } else if (winch){
-    title = 'Winching car onto the bed';
-    detail = 'Wait for the car to be secured.';
-    action = 'Winching…';
+    title = winch.elapsed<WINCH_LOWER ? 'Lowering the flatbed' :
+      winch.elapsed<WINCH_LOWER+WINCH_ROLL ? 'Rolling car onto the ramp' : 'Raising the flatbed';
+    detail = 'The truck will stay parked until the car is secured.';
   } else if (!usingTruck){
     target = recoveryTruck && vehicles.includes(recoveryTruck) ? vehPos(recoveryTruck) : RECOVERY_BAY;
     title = 'Return to your truck';
@@ -248,7 +324,7 @@ function updateRecoveryHud(focus,now){
   } else {
     target = call;
     title = `Recover the ${stranded.spec.name}`;
-    detail = `${streetAt(call.x,call.z)} · Back up near the car and stop.`;
+    detail = `${streetAt(call.x,call.z)} · Line up the rear of the truck with the car and stop.`;
     action = 'Winch car'; enabled = stationaryAt(target,9.3);
   }
   hudText(jobTitle,title);
