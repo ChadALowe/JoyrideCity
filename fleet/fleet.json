@@ -2439,5 +2439,72 @@
     "accent": "#393f45"
    }
   ]
+ },
+ {
+  "L": 4.041,
+  "W": 1.764,
+  "H": 1.346,
+  "axles": [
+   {
+    "y": 1.197,
+    "R": 0.322,
+    "x": 0.8095,
+    "w": 0.225,
+    "steer": 1,
+    "drive": 1
+   },
+   {
+    "y": -1.231,
+    "R": 0.322,
+    "x": 0.8095,
+    "w": 0.225,
+    "steer": 0,
+    "drive": 1
+   }
+  ],
+  "mass": 350,
+  "power": 1.52,
+  "vmax": 43,
+  "hull": [
+   [
+    -2.0205,
+    2.0205,
+    0.285,
+    0.843,
+    1.764
+   ],
+   [
+    -1.56,
+    1.18,
+    0.843,
+    1.346,
+    1.414
+   ]
+  ],
+  "id": "auditt",
+  "name": "2000 Audi TT quattro Coup\u00e9",
+  "cat": "Cars",
+  "variants": [
+   {
+    "name": "Brilliant Silver",
+    "paint": "#b9c1c6",
+    "accent": "#252a30"
+   },
+   {
+    "name": "Imola Yellow",
+    "paint": "#f3cf1f",
+    "accent": "#252a30"
+   },
+   {
+    "name": "Misano Red",
+    "paint": "#b52631",
+    "accent": "#252a30"
+   },
+   {
+    "name": "Nogaro Blue",
+    "paint": "#1f4e9e",
+    "accent": "#c7cbd0"
+   }
+  ]
  }
 ]
