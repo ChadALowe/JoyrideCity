@@ -92,6 +92,10 @@ function showCrew(crew){
   const data=crewKey();
   careerRow(`${crew.lead} · ${crew.area}`,data.group===crew.id ?
     `Your crew · ${data.rep[crew.id]} rep` : 'Pick a side to unlock crew work and equipment.');
+  const hot=report?.state==='pursuit';
+  const market=careerButton(careerRow('Street market',hot?'The contact is closed during a pursuit.':'Trade contraband with this contact. No allegiance required.'),
+    'Browse market',()=>showStreetMarket(crew),hot);
+  market.classList.add('marketBack');
   if(data.group!==crew.id){
     careerButton(careerContent,data.group?'Switch allegiance':'Join crew',()=>{
       if(crewBusy() || crewContractActive()) return;

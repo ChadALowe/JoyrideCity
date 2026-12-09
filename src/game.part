@@ -612,6 +612,7 @@ const nameEl = document.getElementById('carName'), actBtn = document.getElementB
 const IDLE = { steer:0, gas:false, brake:false, park:true };
 const START = { x: XS[1] + LANE, z: -6, hd: 0 };
 const Y_AXIS = new CANNON.Vec3(0,1,0);
+__STREET_MARKET__
 __WARDROBE__
 function spawnEntity(idx, x, z, hd, dmg = 0){
   const t = idx >> 2, v = idx & 3, spec = FLEET[t];
@@ -1445,6 +1446,7 @@ function frame(){
   trialUpdate(focus,dt);
   updateCrewCombat(dt);
   updatePolice(focus,dt);
+  updateStreetMarket(dt);
   updateStreetEvents(dt,focus);
   updateRecoveryHud(focus);
   if (careerView==='map') drawCareerMap();

@@ -58,7 +58,9 @@ function canSettlePolice(){
 function settlePolice(){
   if(!canSettlePolice()) return;
   const fine=Math.min(POLICE_FINE,wardrobe.credits);
-  wardrobe.credits-=fine; saveWardrobe(); clearPolice(); toast(`FINE PAID · £${fine}`);
+  const cargo=seizeMarketCargo();
+  wardrobe.credits-=fine; saveWardrobe(); clearPolice();
+  toast(cargo ? `FINE £${fine} · ${cargo} UNITS SEIZED` : `FINE PAID · £${fine}`);
 }
 policeSettle.addEventListener('click',settlePolice);
 function updatePolice(focus,dt){

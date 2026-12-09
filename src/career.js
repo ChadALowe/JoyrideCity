@@ -17,6 +17,7 @@ function loadCareer(saved,recovery){
     locals:Array.isArray(saved?.locals) ? [...new Set(saved.locals.filter(id=>CAREER_ROUTES.some(r=>r.contact && r.id===id)))] : [],
     missions:loadMissionState(saved?.missions,saved,validJob ? job : null,recovery),
     crews:loadCrews(saved?.crews),
+    market:loadStreetMarket(saved?.market),
     best: saved?.best && typeof saved.best==='object' ? saved.best : {} };
 }
 function fleetIndex(id,variant=0){ return FLEET.findIndex(spec=>spec.id===id)*4+variant; }
@@ -79,6 +80,7 @@ function showCareerDispatch(){
     careerButton(careerRow(route.name,`${streetAt(...route.drop)} · £${route.pay}`),'Accept job',()=>acceptCareerJob(route));
   }
   addMissionDispatch();
+  addStreetMarketDispatch();
   appendExtraDispatch();
 }
 function handleJobs(){
