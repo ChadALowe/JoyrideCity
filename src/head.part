@@ -102,23 +102,36 @@ body.shop #hudL,body.shop #hudL2,body.shop #hudR,body.shop #horn,body.shop #hb,b
 body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
 #shopOverlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(8,12,22,.76);z-index:17;touch-action:auto}
 #shopOverlay.open{display:flex}
-#wardrobeCard{width:min(540px,94vw);max-height:82vh;overflow:auto;background:#1b2539;border:4px solid #ffd34d;box-shadow:8px 8px 0 rgba(0,0,0,.55);padding:14px;touch-action:pan-y}
-#wardrobeHead{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-#wardrobeHead h2{flex:1;margin:0;color:#ffd34d;font-size:12px}
-#wardrobeHead span{font-size:7px;color:#a9b9d5}
-#shopClose,.shopBuy{font:inherit;color:#fff;background:#344666;border:3px solid #7187ae;padding:9px 10px;font-size:7px;cursor:pointer}
-#shopItems{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.shopItem{display:grid;grid-template-columns:34px 1fr auto;grid-template-rows:auto auto;align-items:center;gap:8px;background:#263551;border:3px solid #3b4a6b;padding:8px}
-.shopSwatch{grid-row:1/3;width:30px;height:34px;border:3px solid #d8deeb;box-shadow:inset -5px -4px 0 rgba(0,0,0,.22)}
-.shopItemName{font-size:7px;line-height:1.5;color:#fff}
-.shopPrice{font-size:7px;color:#ffd34d}
-.shopBuy{grid-column:2/4;padding:8px}
-.shopBuy:disabled{opacity:.55;cursor:default}
-@media(max-width:520px){#wardrobeCard{width:94vw;max-height:78vh;padding:10px}#shopItems{grid-template-columns:1fr}.shopItem{grid-template-columns:34px 1fr auto}.shopBuy{grid-column:2/4}}
+#wardrobeCard{width:min(620px,96vw);max-height:90vh;overflow:auto;background:#202f31;border:3px solid #cfac72;box-shadow:6px 6px 0 #101b1c;padding:14px;touch-action:pan-y}
+#wardrobeHead{display:flex;align-items:center;gap:14px;border-bottom:2px solid #49615d;padding-bottom:10px;margin-bottom:12px}
+#wardrobeHead h2{flex:1;margin:0;color:#ffe8ba;font-size:13px;text-transform:uppercase}
+#fittingBalance{color:#ead196;font-size:10px}
+#shopClose,.shopBuy,.shopItem{font:inherit;color:#fff5e2;background:#2c4544;border:2px solid #59716a;padding:10px;font-size:9px;line-height:1.5;cursor:pointer;text-align:left}
+#fittingLayout{display:grid;grid-template-columns:minmax(130px,1fr) minmax(170px,1.35fr);gap:12px;align-items:start}
+#fittingView{display:grid;gap:8px}
+#shopPreview{width:100%;height:min(30vh,225px);object-fit:contain;display:block;image-rendering:pixelated;background:#385758;border:2px solid #59716a}
+#shopSelection{font-size:9px;line-height:1.55;min-height:2em}
+.shopBuy{background:#e6bd80;border-color:#f4d9a9;color:#28241b;text-align:center}
+.shopBuy:disabled{opacity:.65;cursor:default}
+#shopItems{display:grid;gap:6px}
+.shopItem{display:grid;grid-template-columns:20px 1fr;gap:3px 9px;align-items:center;width:100%}
+.shopItem[aria-pressed=true]{border-color:#e6bd80;background:#365856}
+.shopSwatch{grid-row:span 2;height:24px;border:2px solid #e9d7b4;box-shadow:inset -4px -3px 0 #0003}
+.shopPrice{font-size:8px;color:#edcc95}
+#wardrobeCard button:focus-visible{outline:2px solid #ffedbd;outline-offset:2px}
+@media(max-width:470px){#wardrobeCard{padding:9px}#fittingLayout{grid-template-columns:minmax(104px,1fr) minmax(130px,1.25fr);gap:6px}.shopItem,#shopClose,.shopBuy{padding:6px;font-size:8px}}
 </style>
 <div id="shopHud"><span>THREADS · CLOTHING</span><span id="shopBalance">£150</span></div>
 <div id="shopHint">WALK TO A RACK · PRESS F TO BROWSE</div>
-<div id="shopOverlay" aria-hidden="true"><div id="wardrobeCard"><div id="wardrobeHead"><h2 id="shopTitle">JEANS</h2><span>THREADS</span><button id="shopClose">CLOSE ✕</button></div><div id="shopItems"></div></div></div>
+<div id="shopOverlay" aria-hidden="true">
+  <section id="wardrobeCard" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+    <div id="wardrobeHead"><h2 id="shopTitle">Jeans</h2><span id="fittingBalance"></span><button id="shopClose">Close ✕</button></div>
+    <div id="fittingLayout">
+      <div id="fittingView"><canvas id="shopPreview" width="128" height="160" aria-label="Outfit preview"></canvas><div id="shopSelection"></div><button class="shopBuy" id="shopEquip"></button></div>
+      <div id="shopItems" aria-label="Clothing items"></div>
+    </div>
+  </section>
+</div>
 <div id="garage"><div id="gHead"><h2>GARAGE</h2><div id="gTabs"><button class="active" data-cat="All">ALL</button><button data-cat="Cars">CARS</button><button data-cat="Imports">IMPORTS</button><button data-cat="Vans">VANS</button><button data-cat="Emergency">EMERGENCY</button><button data-cat="Trucks">TRUCKS</button><button data-cat="Farm &amp; Bus">FARM &amp; BUS</button></div><button id="gClose">CLOSE ✕</button></div><div id="gGrid"></div></div>
 <div class="overlay" id="rotate"><h1>↻</h1><p>Rotate your phone to landscape</p></div>
 <style>

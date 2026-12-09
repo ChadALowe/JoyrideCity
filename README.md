@@ -14,3 +14,9 @@ Built with three.js and cannon-es. Rebuild the Blender fleet and the standalone 
 blender --background --python-exit-code 1 --python fleet/fleet.py
 python3 src/build.py
 ```
+
+### Threads clothing shop
+
+Get out of your car and walk to Threads. Use **F** or the on-screen action button at the door and at each display. Select an item to preview it, then buy or wear it to apply it. Your outfit, purchases and balance are saved in the browser.
+
+To add an item, add a record in `src/wardrobe.js` with a unique ID, category, name, price, style, colour and accent. Reuse a style for a new colourway or extend the corresponding garment builder for a new shape. The rack, fitting preview and walking character share those builders. Keep existing IDs stable so saved outfits still load, then run `python3 src/build.py`.

@@ -72,7 +72,7 @@ addEventListener('resize', resize);
 
 // ---------- scene ----------
 const scene = new THREE.Scene();
-const cityBackground = new THREE.Color(0x8fc4e8), shopBackground = new THREE.Color(0x8d806e);
+const cityBackground = new THREE.Color(0x8fc4e8), shopBackground = new THREE.Color(0x243938);
 scene.background = cityBackground;
 const grad = new THREE.DataTexture(new Uint8Array([95,95,95,255, 175,175,175,255, 255,255,255,255]), 3, 1);
 grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
@@ -430,39 +430,7 @@ const nameEl = document.getElementById('carName'), actBtn = document.getElementB
 const IDLE = { steer:0, gas:false, brake:false, park:true };
 const START = { x: XS[1] + LANE, z: -6, hd: 0 };
 const Y_AXIS = new CANNON.Vec3(0,1,0);
-const WARDROBE_KEY = 'joyridecity.wardrobe.v1';
-const CLOTHING = [
-  { id:'starter-jeans', category:'jeans', name:'Everyday Blue Jeans', price:0, color:0x2b3a67, starter:true },
-  { id:'starter-top', category:'tops', name:'Starter Tee', price:0, color:0xd8573c, starter:true },
-  { id:'starter-shoes', category:'shoes', name:'Everyday Trainers', price:0, color:0x252832, starter:true },
-  { id:'denim-blue', category:'jeans', name:'Indigo Jeans', price:45, color:0x315db6 },
-  { id:'denim-black', category:'jeans', name:'Black Slim Jeans', price:40, color:0x303440 },
-  { id:'top-olive', category:'tops', name:'Olive Overshirt', price:38, color:0x46774d },
-  { id:'top-cream', category:'tops', name:'Cream Graphic Tee', price:32, color:0xe6d7b1 },
-  { id:'shoe-white', category:'shoes', name:'White Trainers', price:28, color:0xe8e8df },
-  { id:'shoe-red', category:'shoes', name:'Red High Tops', price:36, color:0xc9443d },
-];
-const wardrobeDefaults = { credits:150, owned:['starter-jeans','starter-top','starter-shoes'], outfit:{ jeans:'starter-jeans', tops:'starter-top', shoes:'starter-shoes' } };
-function loadWardrobe(){
-  try {
-    const saved = JSON.parse(localStorage.getItem(WARDROBE_KEY) || 'null');
-    if (saved && typeof saved === 'object') {
-      const valid = new Set(CLOTHING.map(x=>x.id));
-      const owned = Array.isArray(saved.owned) ? saved.owned.filter(x=>valid.has(x)) : wardrobeDefaults.owned.slice();
-      for (const id of wardrobeDefaults.owned) if (!owned.includes(id)) owned.push(id);
-      const outfit = {};
-      for (const cat of ['jeans','tops','shoes']) {
-        const id = saved.outfit?.[cat];
-        outfit[cat] = valid.has(id) && owned.includes(id) ? id : wardrobeDefaults.outfit[cat];
-      }
-      return { credits:Number.isFinite(saved.credits) ? Math.max(0, Math.floor(saved.credits)) : wardrobeDefaults.credits, owned, outfit };
-    }
-  } catch (_) {}
-  return { credits:wardrobeDefaults.credits, owned:wardrobeDefaults.owned.slice(), outfit:{...wardrobeDefaults.outfit} };
-}
-const wardrobe = loadWardrobe();
-function saveWardrobe(){ try { localStorage.setItem(WARDROBE_KEY, JSON.stringify(wardrobe)); } catch (_) {} }
-const clothingById = id => CLOTHING.find(x=>x.id===id) || CLOTHING[0];
+__WARDROBE__
 function spawnEntity(idx, x, z, hd, dmg = 0){
   const t = idx >> 2, v = idx & 3, spec = FLEET[t];
   const car = spawnVehicle(phys.world, spec, x, z, hd);
@@ -575,86 +543,140 @@ const WR = 0.3;
 const walkerMat = new CANNON.Material('walker');
 phys.world.addContactMaterial(new CANNON.ContactMaterial(walkerMat, phys.world.defaultMaterial, { friction:0, restitution:0 }));
 phys.world.addContactMaterial(new CANNON.ContactMaterial(walkerMat, phys.world.slick, { friction:0, restitution:0 }));
-const walker = { body: new CANNON.Body({ mass:60, shape:new CANNON.Sphere(WR), material:walkerMat, fixedRotation:true, linearDamping:0.01, allowSleep:false }), g:new THREE.Group(), face:0, phase:0, legs:[], arms:[] };
+const walker = {
+  ...makeOutfitRig(),
+  body:new CANNON.Body({ mass:60, shape:new CANNON.Sphere(WR), material:walkerMat, fixedRotation:true, linearDamping:0.01, allowSleep:false }),
+  face:0, phase:0,
+};
 walker.body.updateMassProperties();
-{
-  const part = (w,h,d,col,x,y,z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), paintMat(col)); m.position.set(x,y,z); m.castShadow = true; return m; };
-  const limb = (w,h,d,col,x,y,z) => { const p = new THREE.Group(); p.position.set(x,y,z); const m = part(w,h,d,col,0,-h/2,0); p.add(m); walker.g.add(p); return p; };
-  walker.legs = [limb(0.17,0.42,0.19,0x2b3a67,-0.1,0.44,0), limb(0.17,0.42,0.19,0x2b3a67,0.1,0.44,0)];
-  const torso = part(0.44,0.4,0.26,0xd8573c,0,0.64,0); walker.g.add(torso);
-  walker.arms = [limb(0.12,0.36,0.14,0xd8573c,-0.28,0.82,0), limb(0.12,0.36,0.14,0xd8573c,0.28,0.82,0)];
-  const shoes = [part(0.22,0.12,0.29,0x252832,-0.1,0.04,0.055), part(0.22,0.12,0.29,0x252832,0.1,0.04,0.055)];
-  shoes.forEach(m=>walker.g.add(m));
-  walker.clothes = { jeans:walker.legs.map(p=>p.children[0]), tops:[torso,...walker.arms.map(p=>p.children[0])], shoes };
-  walker.g.add(part(0.27,0.27,0.27,0xf0c29c,0,0.98,0));
-  walker.g.add(part(0.29,0.11,0.29,0x5a3a22,0,1.14,-0.01));
-  walker.g.add(part(0.29,0.2,0.08,0x5a3a22,0,1.04,-0.11));
-  walker.g.visible = false; scene.add(walker.g);
-}
+walker.g.visible = false;
+scene.add(walker.g);
 function applyOutfit(){
-  for (const cat of ['jeans','tops','shoes']) {
-    const color = clothingById(wardrobe.outfit[cat]).color;
-    for (const mesh of walker.clothes[cat]) mesh.material = paintMat(color);
-  }
+  fitOutfit(walker, wardrobe.outfit);
+  walker.g.traverse(o => o.layers.set(inShop ? 1 : 0));
 }
 applyOutfit();
 const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.32,0.6,4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color:0xffd34d })); arrow.visible = false; scene.add(arrow);
 
-// THREADS has its own small map layer so entering it hides the town without unloading it.
-const shopMap = new THREE.Group(); scene.add(shopMap);
+// The shop has its own render layer and a cutaway on the camera-facing sides.
+const shopMap = new THREE.Group();
 const shopCenter = { x:300, z:300 };
-function shopBox(x,y,z,w,h,d,color){
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), paintMat(color));
-  m.position.set(x,y,z); m.castShadow = m.receiveShadow = true; m.layers.set(1); shopMap.add(m); return m;
-}
-function shopCollider(x,y,z,w,h,d){
-  const b = new CANNON.Body({ mass:0, material:phys.world.defaultMaterial });
-  b.addShape(new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2))); b.position.set(x,y,z); phys.world.addBody(b); return b;
-}
-function shopWall(x,z,w,h,d,color=0xd7d0bd){
-  shopBox(x,h/2,z,w,h,d,color); shopCollider(x,h/2,z,w,h,d);
-}
-shopBox(shopCenter.x,-0.12,shopCenter.z,20,0.24,20,0xb8b5ac);
-shopBox(shopCenter.x,-0.005,shopCenter.z,19.6,0.02,19.6,0xcfcabf);
-shopWall(290.2,300,0.4,4,20,0xd8d1c0); shopWall(309.8,300,0.4,4,20,0xd8d1c0);
-shopWall(300,309.8,20,4,0.4,0xd8d1c0);
-shopWall(293,290.2,6,4,0.4,0xd8d1c0); shopWall(307,290.2,6,4,0.4,0xd8d1c0);
-shopBox(300,3.45,309.48,19.2,0.45,0.18,0x7a3fc7);
-shopBox(300,3.12,309.33,5.8,0.14,0.12,0xffd34d);
+const shopEntry = { x:shopCenter.x, z:shopCenter.z-4.65 };
+shopMap.position.set(shopCenter.x,0,shopCenter.z);
+scene.add(shopMap);
+const wood = 0x9e7553, darkWood = 0x533c32, metal = 0x292d36;
+const teal = 0x31726e, plaster = 0xe5d8bd, brass = 0xdab378;
 
-// Denim rail on the left, tops along the back wall, and shoes on the right.
-shopBox(291.65,0.09,300,2.6,0.18,0.72,0x6a5846); shopCollider(291.65,0.18,300,2.6,0.36,0.72);
-for (const z of [298.75,301.25]) shopBox(291.7,0.98,z,0.12,1.8,0.12,0x56616b);
-shopBox(291.7,1.88,300,0.12,0.12,2.62,0xb9c1c7);
-const denimItems = CLOTHING.filter(x=>x.category==='jeans' && !x.starter);
-denimItems.forEach((it,i)=>{
-  const z=299.28+i*1.42, c=it.color;
-  shopBox(292.18,1.35,z,0.66,0.08,0.08,0xffd34d);
-  shopBox(292.18,0.88,z,0.56,0.92,0.28,c); shopBox(292.0,0.35,z,0.22,0.44,0.28,c); shopBox(292.36,0.35,z,0.22,0.44,0.28,c);
-});
-shopBox(300,0.09,308.15,2.8,0.18,0.72,0x6a5846); shopCollider(300,0.18,308.15,2.8,0.36,0.72);
-for (const x of [298.75,301.25]) shopBox(x,1.1,308.2,0.12,2.0,0.12,0x56616b);
-shopBox(300,2.08,308.2,2.62,0.12,0.12,0xb9c1c7);
-const topItems = CLOTHING.filter(x=>x.category==='tops' && !x.starter);
-topItems.forEach((it,i)=>{
-  const x=299.28+i*1.42;
-  shopBox(x,1.62,307.72,0.08,0.08,0.08,0xffd34d); shopBox(x,1.08,307.72,0.68,0.94,0.28,it.color);
-  shopBox(x-0.42,1.12,307.72,0.18,0.46,0.28,it.color); shopBox(x+0.42,1.12,307.72,0.18,0.46,0.28,it.color);
-});
-shopBox(308.15,0.08,300,0.72,0.16,2.7,0x6a5846); shopCollider(308.15,0.2,300,0.72,0.4,2.7);
-for (const y of [0.55,1.2,1.85]) shopBox(308.15,y,300,0.78,0.1,2.7,0xb9c1c7);
-const shoeItems = CLOTHING.filter(x=>x.category==='shoes' && !x.starter);
-shoeItems.forEach((it,i)=>{
-  const z=299.28+i*1.42, y=0.68+(i%2)*0.65;
-  shopBox(307.55,y,z-0.16,0.34,0.2,0.42,it.color); shopBox(307.55,y,z+0.16,0.34,0.2,0.42,it.color);
-});
-for (const [x,z,c] of [[294,300,0x315db6],[300,305.7,0x46774d],[305.7,300,0xe8e8df]]) shopBox(x,0.035,z,0.52,0.07,0.52,c);
-shopMap.traverse(o=>{ if (o.isMesh) o.layers.set(1); });
+function shopBox(x,y,z,w,h,d,color){
+  const m = wardrobePart(shopMap,color,x,y,z,w,h,d);
+  m.receiveShadow = true;
+  return m;
+}
+function shopFixture(x,z,w,h,d,color){
+  shopBox(x,h/2,z,w,h,d,color);
+  const body = new CANNON.Body({ mass:0, material:phys.world.defaultMaterial });
+  body.addShape(new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2)));
+  body.position.set(shopCenter.x+x,h/2,shopCenter.z+z);
+  phys.world.addBody(body);
+}
+function shopSign(text,x,y,z,width){
+  const map = canvasTex(256,64,ctx => {
+    ctx.fillStyle = '#224340'; ctx.fillRect(0,0,256,64);
+    ctx.fillStyle = '#ddbb82'; ctx.fillRect(6,5,244,2); ctx.fillRect(6,57,244,2);
+    ctx.fillStyle = '#fff1d1'; ctx.font = 'bold 31px monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text,128,33,240);
+  });
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(width,width/4), new THREE.MeshBasicMaterial({map}));
+  face.position.set(x,y,z);
+  face.rotation.y = Math.PI;
+  shopMap.add(face);
+}
+shopBox(0,-.13,0,14.4,.24,11.8,darkWood);
+for (let row=0; row<23; row++){
+  const lengths = row%2 ? [3.1,4.7,4.4,2.2] : [4.3,4.9,5.2];
+  let edge = -7.2;
+  for (const [i,w] of lengths.entries()){
+    shopBox(edge+w/2,-.032,-5.7+row*.51,w-.023,.06,.498,[0xc99d75,0xb98b64,0xc39873,0xcda580][(row+i*3)%4]);
+    edge += w;
+  }
+}
+shopFixture(0,5.77,14.4,3.3,.25,plaster);
+shopFixture(7.08,0,.25,3.3,11.5,plaster);
+shopFixture(-7.08,0,.25,.28,11.5,darkWood);
+for (const x of [-4.12,4.12]) shopFixture(x,-5.76,5.95,.28,.25,darkWood);
+shopBox(0,.055,-5.76,2.3,.11,.25,metal);
+// Keep the walker inside the cutaway until they use the exit prompt.
+const shopExitBarrier = new CANNON.Body({mass:0});
+shopExitBarrier.addShape(new CANNON.Box(new CANNON.Vec3(1.15,.5,.125)));
+shopExitBarrier.position.set(shopEntry.x,.5,shopCenter.z-5.76);
+phys.world.addBody(shopExitBarrier);
+shopBox(0,.48,5.60,14.3,.96,.08,teal);
+shopBox(6.91,.48,0,.08,.96,11.45,teal);
+shopBox(0,.98,5.54,14.3,.08,.12,brass);
+for (const x of [-6.8,-2.4,2.4,6.8]) shopBox(x,1.65,5.53,.10,3.3,.12,darkWood);
+shopBox(0,3.05,5.55,14.2,.19,.15,darkWood);
+for (const x of [-4.7,0,4.7]){
+  shopBox(x,2.75,4.76,.055,.48,.055,metal);
+  const lamp = shopBox(x,2.55,4.76,.57,.14,.49,metal);
+  lamp.castShadow = false;
+  shopBox(x,2.466,4.76,.43,.039,.37,0xffe5a8);
+}
+shopBox(0,.006,-1.5,2.84,.016,5.68,0xae8763);
+shopBox(0,.019,-1.5,2.64,.014,5.49,0x356664);
+for (const x of [-1.20,1.20]) shopBox(x,.03,-1.5,.047,.01,5.28,brass);
+shopBox(0,.026,-5.09,2,.026,.74,metal);
+
+// Displays use the same garment shapes as the player. Each rack samples a few
+// items for display while its browse panel contains the full category.
 const shopStations = [
-  { category:'jeans', name:'JEANS RAIL', x:294, z:300 },
-  { category:'tops', name:'TOPS RAIL', x:300, z:305.7 },
-  { category:'shoes', name:'SHOE SHELVES', x:305.7, z:300 },
-];
+  { category:'jeans', name:'Denim rail', x:-4.58, z:3.45 },
+  { category:'tops', name:'Tops rail', x:0, z:3.45 },
+  { category:'shoes', name:'Shoe shelves', x:4.58, z:3.45 },
+].map(station => ({...station, x:station.x+shopCenter.x, z:station.z+shopCenter.z}));
+
+for (const station of shopStations){
+  const x = station.x-shopCenter.x;
+  const slot = station.category;
+  shopSign(CLOTHING_SLOTS[slot].sign.toUpperCase(),x,2.85,5.43,2.36);
+  shopFixture(x,4.86,3.55,slot==='shoes' ? 1.48 : .32,.87,slot==='shoes' ? darkWood : wood);
+  if (slot==='shoes'){
+    for (const y of [.41,.91,1.42]) shopBox(x,y,4.38,3.56,.09,.56,wood);
+  } else {
+    for (const dx of [-1.67,1.67]) shopBox(x+dx,1.12,4.72,.075,2.02,.075,metal);
+    shopBox(x,2.12,4.72,3.48,.068,.068,brass);
+  }
+  const selection = CLOTHING.filter(item => item.category===slot && item.price>0).slice(0,4);
+  selection.forEach((item,i) => {
+    const rig = makeOutfitRig();
+    rig.g.traverse(object => { if (object.isMesh) object.visible = false; });
+    garmentBuilders[slot](rig.slots[slot],item,{display:true});
+    const xx = x+(i-(selection.length-1)/2)*.83;
+    const y = slot==='shoes' ? .98 : slot==='jeans' ? 1.28 : .96;
+    rig.g.position.set(xx,y,slot==='shoes' ? 4.24 : 4.69);
+    rig.g.rotation.y = Math.PI;
+    rig.g.scale.setScalar(slot==='shoes' ? 1.28 : 1.05);
+    shopMap.add(rig.g);
+    if (slot!=='shoes') shopBox(xx,2.04,4.72,.052,.17,.05,metal);
+  });
+}
+
+// Checkout, mirror, and a small waiting bench leave a clear central aisle.
+shopFixture(5.15,-2.36,2.3,.9,.91,teal);
+shopBox(5.15,.94,-2.36,2.5,.12,1.06,darkWood);
+shopBox(5.8,1.06,-2.39,.40,.16,.32,metal);
+shopBox(5.8,1.23,-2.43,.32,.25,.09,metal);
+shopBox(5.8,1.24,-2.49,.26,.18,.032,0x98b6a3);
+shopFixture(-4.95,-.39,2.32,.36,.78,darkWood);
+shopBox(-4.95,.405,-.39,2.28,.15,.80,0xa35d4b);
+shopBox(6.94,1.46,.73,.086,1.85,1.17,brass);
+shopBox(6.88,1.46,.73,.043,1.68,1.03,0xaac7c9);
+for (const [x,z] of [[-6.29,3.45],[6.29,2.63]]){
+  shopFixture(x,z,.55,.41,.55,0xb77256);
+  for (const [dx,dz,h] of [[-.14,0,.62],[.11,.09,.48],[.04,-.15,.53]])
+    shopBox(x+dx,.4+h/2,z+dz,.23,h,.21,0x597c47);
+}
+shopMap.traverse(o=>o.layers.set(1));
 function clothingDoor(){
   const h=Lo.clothingShop; if (!h) return { x:0, z:0, hd:0 };
   const ry=ryOf(h.f), lx=h.w*0.37, lz=h.d/2+1.55, c=Math.cos(ry), s=Math.sin(ry);
@@ -665,7 +687,7 @@ function findExteriorStore(){
   return Math.hypot(p.x-d.x,p.z-d.z)<2.65 ? d : null;
 }
 function findStoreTarget(){
-  const p=walker.body.position, door={ kind:'exit', name:'STORE EXIT', x:300, z:292.15 }, candidates=[door,...shopStations];
+  const p=walker.body.position, door={ kind:'exit', name:'Store exit', ...shopEntry }, candidates=[door,...shopStations];
   let best=null, bd=2.55;
   for (const t of candidates){ const d=Math.hypot(p.x-t.x,p.z-t.z); if (d<bd){ best=t; bd=d; } }
   return best;
@@ -677,8 +699,8 @@ function enterClothingShop(){
   if (!Lo.clothingShop) return;
   closeWardrobe(); inShop=true; document.body.classList.add('shop'); setShopLayers(1);
   scene.background=shopBackground; updateShopBalance();
-  walker.body.position.set(shopCenter.x,WR+0.04,292.15); walker.body.velocity.set(0,0,0); walker.body.angularVelocity.set(0,0,0); walker.face=0;
-  camTarget.copy(walker.body.position); look.copy(walker.body.position); frustTarget=15; toast('WELCOME TO THREADS');
+  walker.body.position.set(shopEntry.x,WR+0.04,shopEntry.z); walker.body.velocity.set(0,0,0); walker.body.angularVelocity.set(0,0,0); walker.face=0;
+  camTarget.copy(walker.body.position); look.copy(walker.body.position); frustTarget=11.8; toast('WELCOME TO THREADS');
 }
 function leaveClothingShop(){
   closeWardrobe(); const d=clothingDoor(), y=hgt(d.x,d.z)+WR+0.08;
@@ -735,33 +757,113 @@ function findTarget(){
   }
   return best;
 }
-const shopOverlayEl=document.getElementById('shopOverlay'), shopItemsEl=document.getElementById('shopItems'), shopTitleEl=document.getElementById('shopTitle'), shopBalanceEl=document.getElementById('shopBalance'), shopHintEl=document.getElementById('shopHint');
-function updateShopBalance(){ shopBalanceEl.textContent=`£${wardrobe.credits}`; }
+const shopOverlayEl = document.getElementById('shopOverlay');
+const shopItemsEl = document.getElementById('shopItems');
+const shopTitleEl = document.getElementById('shopTitle');
+const shopBalanceEl = document.getElementById('shopBalance');
+const shopHintEl = document.getElementById('shopHint');
+const shopPreview = document.getElementById('shopPreview');
+const shopSelection = document.getElementById('shopSelection');
+const shopEquip = document.getElementById('shopEquip');
+const fittingRig = makeOutfitRig();
+const fittingScene = new THREE.Scene();
+fittingScene.background = new THREE.Color(0x385758);
+fittingScene.add(fittingRig.g, new THREE.HemisphereLight(0xfff4dd,0x687689,1.7));
+const fittingLight = new THREE.DirectionalLight(0xffefd6,2.0);
+fittingLight.position.set(3,5,4);
+fittingScene.add(fittingLight);
+const fittingCamera = new THREE.OrthographicCamera(-.65,.65,.81,-.81,.1,15);
+fittingCamera.position.set(2,1.6,4.8);
+fittingCamera.lookAt(0,.65,0);
+const fittingTarget = new THREE.WebGLRenderTarget(shopPreview.width,shopPreview.height);
+fittingTarget.texture.colorSpace = THREE.SRGBColorSpace;
+const fittingPixels = new Uint8Array(shopPreview.width*shopPreview.height*4);
+let fittingCategory = null, fittingItem = null;
+
+function drawFittingPreview(){
+  const {width,height} = shopPreview;
+  fitOutfit(fittingRig, {...wardrobe.outfit, [fittingCategory]:fittingItem.id});
+  renderer.setRenderTarget(fittingTarget);
+  renderer.render(fittingScene,fittingCamera);
+  renderer.readRenderTargetPixels(fittingTarget,0,0,width,height,fittingPixels);
+  renderer.setRenderTarget(null);
+  const ctx = shopPreview.getContext('2d'), image = ctx.createImageData(width,height);
+  const stride = width*4;
+  for (let y=0; y<height; y++) image.data.set(fittingPixels.subarray((height-y-1)*stride,(height-y)*stride),y*stride);
+  ctx.putImageData(image,0,0);
+}
+function updateShopBalance(){
+  const balance = `£${wardrobe.credits}`;
+  shopBalanceEl.textContent = balance;
+  document.getElementById('fittingBalance').textContent = balance;
+}
+function updateFittingPanel(){
+  const owned = wardrobe.owned.includes(fittingItem.id);
+  const worn = wardrobe.outfit[fittingCategory] === fittingItem.id;
+  const affordable = wardrobe.credits >= fittingItem.price;
+  shopSelection.textContent = fittingItem.name;
+  shopEquip.disabled = worn || (!owned && !affordable);
+  shopEquip.textContent = worn ? 'Equipped' : owned ? 'Wear item' : affordable ? `Buy & wear · £${fittingItem.price}` : `Need £${fittingItem.price-wardrobe.credits} more`;
+  for (const button of shopItemsEl.children){
+    const selected = button.dataset.item === fittingItem.id;
+    button.setAttribute('aria-pressed', String(selected));
+    const item = clothingById.get(button.dataset.item);
+    button.querySelector('.shopPrice').textContent = wardrobe.outfit[fittingCategory] === item.id ? 'Equipped' :
+      wardrobe.owned.includes(item.id) ? 'Owned' : `£${item.price}`;
+  }
+  updateShopBalance();
+  drawFittingPreview();
+}
 function openWardrobe(category){
   if (!inShop) return;
-  shopPanelOpen=true; document.body.classList.add('shopOpen'); shopOverlayEl.classList.add('open'); shopOverlayEl.setAttribute('aria-hidden','false');
-  shopTitleEl.textContent=category.toUpperCase(); updateShopBalance(); shopItemsEl.replaceChildren();
-  for (const item of CLOTHING.filter(x=>x.category===category && !x.starter)){
-    const card=document.createElement('div'); card.className='shopItem';
-    const swatch=document.createElement('span'); swatch.className='shopSwatch'; swatch.style.backgroundColor=`#${item.color.toString(16).padStart(6,'0')}`;
-    const name=document.createElement('span'); name.className='shopItemName'; name.textContent=item.name;
-    const price=document.createElement('span'); price.className='shopPrice'; price.textContent=`£${item.price}`;
-    const owned=wardrobe.owned.includes(item.id), worn=wardrobe.outfit[category]===item.id;
-    const button=document.createElement('button'); button.className='shopBuy';
-    button.textContent=worn?'WORN':owned?'WEAR':`BUY £${item.price}`; button.disabled=worn || (!owned && wardrobe.credits<item.price);
-    button.addEventListener('click',()=>{
-      if (!wardrobe.owned.includes(item.id)) {
-        if (wardrobe.credits<item.price){ toast('NOT ENOUGH CREDITS'); return; }
-        wardrobe.credits-=item.price; wardrobe.owned.push(item.id); toast(`BOUGHT ${item.name.toUpperCase()}`);
-      } else toast(`EQUIPPED ${item.name.toUpperCase()}`);
-      wardrobe.outfit[category]=item.id; saveWardrobe(); applyOutfit(); openWardrobe(category);
-    });
-    card.append(swatch,name,price,button); shopItemsEl.append(card);
+  fittingCategory = category;
+  fittingItem = clothingById.get(wardrobe.outfit[category]);
+  shopPanelOpen = true;
+  document.body.classList.add('shopOpen');
+  shopOverlayEl.classList.add('open');
+  shopOverlayEl.setAttribute('aria-hidden','false');
+  shopTitleEl.textContent = CLOTHING_SLOTS[category].label;
+  shopItemsEl.replaceChildren();
+  for (const item of CLOTHING.filter(item => item.category === category)){
+    const button = document.createElement('button');
+    button.className = 'shopItem';
+    button.dataset.item = item.id;
+    const swatch = document.createElement('span');
+    swatch.className = 'shopSwatch';
+    swatch.style.backgroundColor = `#${item.color.toString(16).padStart(6,'0')}`;
+    const name = document.createElement('span');
+    name.textContent = item.name;
+    const price = document.createElement('span');
+    price.className = 'shopPrice';
+    button.append(swatch,name,price);
+    button.addEventListener('click',() => { fittingItem = item; updateFittingPanel(); });
+    shopItemsEl.append(button);
   }
+  updateFittingPanel();
+  shopItemsEl.querySelector('[aria-pressed="true"]').focus();
 }
+shopEquip.addEventListener('click',() => {
+  if (!shopPanelOpen || shopEquip.disabled) return;
+  const {id,price} = fittingItem;
+  if (!wardrobe.owned.includes(id)){
+    if (wardrobe.credits < price) return;
+    wardrobe.credits -= price;
+    wardrobe.owned.push(id);
+  }
+  wardrobe.outfit[fittingCategory] = id;
+  saveWardrobe();
+  applyOutfit();
+  updateFittingPanel();
+  shopItemsEl.querySelector('[aria-pressed="true"]').focus();
+});
 function closeWardrobe(){
-  shopPanelOpen=false; document.body.classList.remove('shopOpen');
-  if (shopOverlayEl){ shopOverlayEl.classList.remove('open'); shopOverlayEl.setAttribute('aria-hidden','true'); }
+  shopPanelOpen=false;
+  document.body.classList.remove('shopOpen');
+  if (shopOverlayEl){
+    if (shopOverlayEl.contains(document.activeElement)) document.activeElement.blur();
+    shopOverlayEl.classList.remove('open');
+    shopOverlayEl.setAttribute('aria-hidden','true');
+  }
 }
 document.getElementById('shopClose').addEventListener('click',closeWardrobe);
 shopOverlayEl.addEventListener('pointerdown',e=>{ if(e.target===shopOverlayEl) closeWardrobe(); });
@@ -868,6 +970,7 @@ const keys = new Set();
 addEventListener('keydown', e=>{
   if (e.repeat) return; keys.add(e.code);
   if (e.code==='Escape'){ e.preventDefault(); if (shopPanelOpen) closeWardrobe(); else if (inShop) leaveClothingShop(); return; }
+  if (shopPanelOpen) return;
   if (e.code==='KeyP') cycleRes(); if (e.code==='KeyR') resetToRoad(); if (e.code==='KeyO') toggleOutline(); if (e.code==='KeyM') toggleSound();
   if (e.code==='KeyF'||e.code==='Enter') act();
   if (e.code==='KeyG' && !inShop) toggleGarage(); if (e.code==='KeyE'||e.code==='BracketRight') { if(!onFoot) selectVehicle(curIdx+1); } if (e.code==='KeyQ'||e.code==='BracketLeft') { if(!onFoot) selectVehicle(curIdx-1); }
@@ -876,7 +979,7 @@ addEventListener('keyup', e=>keys.delete(e.code));
 
 function cycleRes(){ resIdx = (resIdx+1)%RES.length; resize(); }
 function resetToRoad(){
-  if (inShop){ closeWardrobe(); walker.body.position.set(shopCenter.x,WR+0.04,292.15); walker.body.velocity.set(0,0,0); walker.face=0; return; }
+  if (inShop){ closeWardrobe(); walker.body.position.set(shopEntry.x,WR+0.04,shopEntry.z); walker.body.velocity.set(0,0,0); walker.face=0; return; }
   const p = onFoot ? walker.body.position : player.chassis.position;
   let bi = 0, bj = 0, dv = 1e9, dh = 1e9;
   XS.forEach((x,i) => { if (Math.abs(p.x-x) < dv){ dv = Math.abs(p.x-x); bi = i; } }); ZS.forEach((z,j) => { if (Math.abs(p.z-z) < dh){ dh = Math.abs(p.z-z); bj = j; } });
@@ -1079,7 +1182,7 @@ function frame(){
   }
   const wp = walker.body.position;
   if (onFoot){
-    if (wp.y < -30){ if (inShop) walker.body.position.set(shopCenter.x,WR+0.04,292.15); else walker.body.position.set(START.x + 3, 2, START.z); walker.body.velocity.set(0,0,0); }
+    if (wp.y < -30){ if (inShop) walker.body.position.set(shopEntry.x,WR+0.04,shopEntry.z); else walker.body.position.set(START.x + 3, 2, START.z); walker.body.velocity.set(0,0,0); }
     const hs = Math.hypot(walker.body.velocity.x, walker.body.velocity.z);
     walker.phase += hs*dt*3.4; const k = Math.min(1, hs/2.2), sw = Math.sin(walker.phase)*0.95*k;
     walker.legs[0].rotation.x = sw; walker.legs[1].rotation.x = -sw; walker.arms[0].rotation.x = -sw*0.8; walker.arms[1].rotation.x = sw*0.8;
@@ -1087,7 +1190,7 @@ function frame(){
     focus = wp;
     if (inShop){
       const t=findStoreTarget(); actBtn.textContent=t?(t.kind==='exit'?'EXIT SHOP':'BROWSE'):'WALK'; actBtn.classList.toggle('dim',!t);
-      if (t){ arrow.visible=true; arrow.position.set(t.x,2.85+Math.sin(performance.now()/180)*0.15,t.z); arrow.rotation.y+=dt*3; nameEl.textContent=`THREADS · ${t.name}`; shopHintEl.textContent=t.kind==='exit'?'PRESS F TO LEAVE THREADS':`PRESS F TO BROWSE ${t.name}`; }
+      if (t){ arrow.visible=true; arrow.position.set(t.x,2.85+Math.sin(performance.now()/180)*0.15,t.z); arrow.rotation.y+=dt*3; nameEl.textContent=`THREADS · ${t.name}`; shopHintEl.textContent=t.kind==='exit'?'PRESS F TO LEAVE THREADS':`PRESS F TO BROWSE ${t.name.toUpperCase()}`; }
       else { arrow.visible=false; nameEl.textContent='THREADS CLOTHING'; shopHintEl.textContent='WALK TO A RACK · PRESS F TO BROWSE'; }
     } else {
       const door=findExteriorStore(), t=door?{kind:'store',name:'THREADS CLOTHING'}:findTarget();
@@ -1115,7 +1218,8 @@ function frame(){
   if (onFoot) updateAudio(0, false, 0, dt, null, false); else updateAudio(speed, inp.gas, slip, dt, active.spec, horn);
   spdEl.textContent = onFoot ? `${(Math.hypot(walker.body.velocity.x, walker.body.velocity.z)*3.6).toFixed(0)} KM/H · WALKING` : `${Math.round(Math.abs(speed)*3.6)} KM/H${speed < -0.5 ? ' R' : ''}`;
   if (Math.abs(FRUST - frustTarget) > 0.01){ FRUST += (frustTarget - FRUST) * Math.min(1, dt*3); setCam(); }
-  if (onFoot) look.copy(wp);
+  if (inShop) look.set(wp.x*.27+shopCenter.x*.73, 1.05, wp.z*.27+shopCenter.z*.73+.55);
+  else if (onFoot) look.copy(wp);
   else { const c = active.car.chassis; look.set(c.velocity.x, 0, c.velocity.z).multiplyScalar(0.32); if (look.length() > 6) look.setLength(6); look.add(c.position); }
   camTarget.lerp(look, Math.min(1, dt*(onFoot?6:3.5)));
   placeCamera(camTarget);
