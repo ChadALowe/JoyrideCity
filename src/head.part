@@ -21,8 +21,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fc4e8;touch-action:n
 #hudL{left:calc(12px + env(safe-area-inset-left))}
 #hudR{right:calc(12px + env(safe-area-inset-right))}
 #hudL2{left:calc(12px + env(safe-area-inset-left));top:calc(52px + env(safe-area-inset-top))}
-#camBtn{display:none;white-space:nowrap}
-body.foot #camBtn{display:block}
 #carName{max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #horn{position:fixed;right:calc(24px + 96px + 14px + env(safe-area-inset-right));bottom:calc(24px + 86px + 12px + env(safe-area-inset-bottom));width:58px;height:58px;background:#f2c230;z-index:5}
 .chip{background:var(--ui);border:2px solid var(--ui-b);padding:8px 10px;border-radius:6px;color:var(--txt);font:inherit;text-shadow:1px 1px 0 #000}
@@ -35,7 +33,7 @@ button.chip{cursor:pointer}
 <canvas id="c"></canvas>
 <div id="toast"></div>
 <div class="hud" id="hudL"><span class="chip" id="spd">0 KM/H</span><span class="chip" id="street">&nbsp;</span><span class="chip" id="dmg">DMG</span></div>
-<div class="hud" id="hudL2"><button class="chip" id="prevBtn">◀</button><button class="chip" id="carName">…</button><button class="chip" id="nextBtn">▶</button><button class="chip" id="camBtn" aria-pressed="false" aria-keyshortcuts="C" title="Change walking camera (C)">CAM: OVERHEAD</button></div>
+<div class="hud" id="hudL2"><button class="chip" id="prevBtn">◀</button><button class="chip" id="carName">…</button><button class="chip" id="nextBtn">▶</button></div>
 <div class="hud" id="hudR"><button class="chip" id="resetBtn">↺</button><button class="chip" id="sndBtn">🔊</button><button class="chip" id="olBtn">LINES: ON</button><button class="chip" id="pixBtn">PIXELS: 270P</button><button class="chip" id="fsBtn">⛶</button></div>
 
 <style>
@@ -100,8 +98,8 @@ body.foot #hb{display:none}
 #shopBalance{color:#ffd34d}
 #shopHint{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;background:rgba(20,22,30,.82);border:3px solid #fff;padding:8px 10px;color:#fff;font-size:7px;z-index:8;white-space:nowrap;text-align:center}
 body.shop #shopHud,body.shop #shopHint{display:flex}
-body.shop #hudL,body.shop #carName,body.shop #hudR,body.shop #horn,body.shop #hb,body.shop .pedals{display:none}
-body.shopOpen #hudL2,body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
+body.shop #hudL,body.shop #hudL2,body.shop #hudR,body.shop #horn,body.shop #hb,body.shop .pedals{display:none}
+body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
 #shopOverlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(8,12,22,.76);z-index:17;touch-action:auto}
 #shopOverlay.open{display:flex}
 #wardrobeCard{width:min(620px,96vw);max-height:90vh;overflow:auto;background:#202f31;border:3px solid #cfac72;box-shadow:6px 6px 0 #101b1c;padding:14px;touch-action:pan-y}
