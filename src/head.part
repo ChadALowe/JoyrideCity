@@ -224,7 +224,7 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
     <button id="mapZoomOut" aria-label="Zoom out">−</button><button id="mapZoomIn" aria-label="Zoom in">+</button>
     <button id="mapCenter">Center on me</button><button id="mapClear">Clear waypoint</button>
   </div>
-  <canvas id="careerMap" width="460" height="460" tabindex="0" aria-label="Tipton town map. Arrow keys pan, plus and minus zoom, Enter sets a waypoint at the center." hidden></canvas>
+  <canvas id="careerMap" width="460" height="460" tabindex="0" aria-label="Joyride City map. Arrow keys pan, plus and minus zoom, Enter sets a waypoint at the center." hidden></canvas>
   <p id="mapStatus" aria-live="polite" hidden></p>
 </section></div>
 <div id="garage"><div id="gHead"><h2>FREE DRIVE</h2><button id="myGarageBtn">MY GARAGE</button><div id="gTabs"><button class="active" data-cat="All">ALL</button><button data-cat="Cars">CARS</button><button data-cat="Imports">IMPORTS</button><button data-cat="Vans">VANS</button><button data-cat="Emergency">EMERGENCY</button><button data-cat="Trucks">TRUCKS</button><button data-cat="Farm &amp; Bus">FARM &amp; BUS</button></div><button id="gClose">CLOSE ✕</button></div><div id="gGrid"></div></div>

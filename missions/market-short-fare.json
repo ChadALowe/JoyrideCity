@@ -1,0 +1,37 @@
+{
+  "id": "market-short-fare",
+  "title": "Market Square Fare",
+  "offer": {
+    "at": "market-rank",
+    "after": "chapter",
+    "text": "A shopper needs a lift home from Market Row.",
+    "button": "Take the fare",
+    "requires": {
+      "mission": "market-meter"
+    },
+    "hint": "Talk to Nina at Crown Taxi Rank."
+  },
+  "start": "run",
+  "locations": {
+    "pickup": [
+      71,
+      130.4
+    ],
+    "drop": [
+      7.7,
+      195
+    ]
+  },
+  "steps": {
+    "run": {
+      "type": "ride",
+      "title": "Market Square Fare",
+      "route": "market-short-fare-route",
+      "spawn": "pickup",
+      "pickup": "pickup",
+      "drop": "drop",
+      "pay": 90
+    }
+  },
+  "repeatable": true
+}

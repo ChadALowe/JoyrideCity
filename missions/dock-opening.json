@@ -1,0 +1,49 @@
+{
+  "id": "dock-opening",
+  "title": "1. Across the Wharf",
+  "offer": {
+    "at": "dispatch",
+    "after": "chapter",
+    "text": "Mags needs a dock van recovered.",
+    "button": "Accept recovery",
+    "requires": {
+      "mission": "crossing-the-canal"
+    },
+    "introduction": {
+      "mission": "crossing-the-canal",
+      "choice": "who-gets-the-car",
+      "lines": {
+        "kit": "Kit put Ellis at the docks onto Mags. Recover their old works van and Ellis will have more work.",
+        "red": "Red called in a favour at the docks. Mags needs you to recover the works van before the next shift.",
+        "owner": "Mo recommended you to the dock dispatcher. Mags has their broken-down van on the board."
+      }
+    }
+  },
+  "start": "recover",
+  "locations": {
+    "breakdown": [
+      151,
+      -34.55
+    ]
+  },
+  "steps": {
+    "recover": {
+      "type": "recover",
+      "call": "dock-opening-call",
+      "at": "breakdown",
+      "car": "transit",
+      "heading": -1.5707963267948966,
+      "variant": 1,
+      "pay": 125,
+      "next": "meet-ellis"
+    },
+    "meet-ellis": {
+      "type": "talk",
+      "at": "docks",
+      "title": "Meet the dock dispatcher",
+      "speaker": "Ellis · Yard dispatch",
+      "text": "The van made it back. I could use someone who knows both crossings. Come by the office when you want a paid run.",
+      "button": "Meet Ellis"
+    }
+  }
+}

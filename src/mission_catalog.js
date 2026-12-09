@@ -3,8 +3,9 @@ const missionById=new Map(MISSION_CONTENT.map(m=>[m.id,m]));
 const missionRoutes=[], missionRecoveryCalls=new Map();
 for(const mission of MISSION_CONTENT){
   for(const [id,step] of Object.entries(mission.steps)){
-    if(step.type==='ride') missionRoutes.push({
-      id:step.route,mission:mission.id,step:id,kind:'taxi',name:step.title,truck:'taxi',
+    if(['ride','haul'].includes(step.type)) missionRoutes.push({
+      id:step.route,mission:mission.id,step:id,missionType:step.type,kind:step.type==='ride'?'taxi':'delivery',name:step.title,
+      truck:step.type==='ride'?'taxi':step.vehicle??'transit',
       pickup:mission.locations[step.pickup],drop:mission.locations[step.drop],pay:step.pay??0,
       passenger:step.passenger,pickupButton:step.pickupButton,dropButton:step.dropButton,
       onPickup:step.onPickup,onComplete:step.onComplete,

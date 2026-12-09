@@ -1,0 +1,75 @@
+{
+  "bounds": {"min": -120, "max": 264},
+  "canalExtension": {"x0": 104, "x1": 116, "z0": -53, "z1": 100, "crossings": [-30, 78]},
+  "tipton": {"x": [-30, 10, 50, 90], "z": [-84, -30, 24, 78]},
+  "districts": [
+    {
+      "id": "docks", "name": "East Docks", "bounds": [90, -100, 248, 78],
+      "label": [176, -59], "mapColor": "#38484e", "ground": "#777b78",
+      "roads": [
+        ["Dock Approach", 90, -30, 234, -30],
+        ["Waterfront Road", 90, 78, 234, 78],
+        ["Mariner Street", 138, -30, 138, 78],
+        ["Wharf Lane", 186, -30, 186, 78],
+        ["Basin Road", 234, -30, 234, 78],
+        ["Freight Avenue", 138, 24, 234, 24]
+      ],
+      "lots": [
+        {"kind":"freight","x":162,"z":39,"w":20,"d":11,"color":"#607884","venue":"docks"},
+        {"kind":"shed","x":209,"z":9,"w":22,"d":14,"color":"#667d72"},
+        {"kind":"shed","x":162,"z":-13,"w":26,"d":12,"color":"#7d837b"},
+        {"kind":"containers","x":208,"z":44,"w":29,"d":21,"color":"#a05845"},
+        {"kind":"containers","x":213,"z":-10,"w":26,"d":14,"color":"#647e89"},
+        {"kind":"crane","x":220,"z":65,"w":10,"d":8,"color":"#cda351"},
+        {"kind":"basin","x":213,"z":91,"w":47,"d":11,"color":"#42788c"}
+      ]
+    },
+    {
+      "id": "market", "name": "Crown Market", "bounds": [-45, 78, 90, 240],
+      "label": [26, 116], "mapColor": "#534a49", "ground": "#929186",
+      "roads": [
+        ["West Parade", -30, 78, -30, 174],
+        ["Crown Street", 10, 78, 10, 222],
+        ["Arcade Lane", 50, 78, 50, 222],
+        ["Market Gate", 90, 78, 90, 174],
+        ["Market Row", -30, 126, 90, 126],
+        ["Exchange Street", -30, 174, 138, 174],
+        ["South Crescent", 10, 222, 138, 222]
+      ],
+      "lots": [
+        {"kind":"shops","x":30,"z":113,"w":26,"d":10,"color":"#9b6652","venue":"market-clothes"},
+        {"kind":"plaza","x":28,"z":146,"w":23,"d":20,"color":"#ad9271"},
+        {"kind":"rank","x":70,"z":139,"w":18,"d":9,"color":"#617984","venue":"market-rank"},
+        {"kind":"flat","x":27,"z":190,"w":18,"d":12,"color":"#946b62","venue":"market-flat"},
+        {"kind":"shops","x":-10,"z":148,"w":25,"d":11,"color":"#9d8263"},
+        {"kind":"shops","x":68,"z":196,"w":21,"d":11,"color":"#777f85"},
+        {"kind":"flat","x":-10,"z":102,"w":16,"d":14,"color":"#a39a81"},
+        {"kind":"shops","x":74,"z":114,"w":16,"d":11,"color":"#9d684c"},
+        {"kind":"shops","x":-11,"z":185,"w":25,"d":12,"color":"#8b5f53"},
+        {"kind":"shops","x":69,"z":157,"w":20,"d":11,"color":"#746981"},
+        {"kind":"flat","x":27,"z":100,"w":18,"d":12,"color":"#a08068"}
+      ]
+    },
+    {
+      "id": "moor", "name": "Beacon Moor", "bounds": [90, 98, 248, 240],
+      "label": [203, 157], "mapColor": "#435645", "ground": "#789450",
+      "roads": [
+        ["Beacon Road", 138, 78, 138, 222],
+        ["Quarry Track", 186, 78, 186, 174],
+        ["Reservoir Lane", 234, 78, 234, 174],
+        ["Moor Gate", 138, 126, 234, 126],
+        ["Ridge Road", 138, 174, 234, 174],
+        ["Farm Lane", 138, 222, 234, 222],
+        ["Lookout Lane", 234, 174, 234, 222]
+      ],
+      "lots": [
+        {"kind":"quarry","x":160,"z":145,"w":28,"d":21,"color":"#917a5c","venue":"quarry"},
+        {"kind":"basin","x":211,"z":199,"w":29,"d":32,"color":"#457790"},
+        {"kind":"farm","x":163,"z":202,"w":21,"d":12,"color":"#9c6749"},
+        {"kind":"beacon","x":214,"z":155,"w":7,"d":7,"color":"#9c8366"},
+        {"kind":"trees","x":211,"z":107,"w":19,"d":12,"color":"#526a3e"},
+        {"kind":"trees","x":112,"z":201,"w":23,"d":17,"color":"#516b44"}
+      ]
+    }
+  ]
+}

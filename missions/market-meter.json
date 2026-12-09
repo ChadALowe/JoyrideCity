@@ -1,0 +1,45 @@
+{
+  "id": "market-meter",
+  "title": "3. On the Meter",
+  "offer": {
+    "at": "market-rank",
+    "after": "chapter",
+    "text": "Nina: Pick up Mae at the square and take her to Canal Cup.",
+    "button": "Take the fare",
+    "requires": {
+      "mission": "dock-manifest"
+    },
+    "hint": "Talk to Nina at Crown Taxi Rank."
+  },
+  "start": "run",
+  "locations": {
+    "pickup": [
+      35,
+      130.5
+    ],
+    "drop": [
+      26,
+      73.5
+    ]
+  },
+  "steps": {
+    "run": {
+      "type": "ride",
+      "title": "3. On the Meter",
+      "route": "market-meter-route",
+      "spawn": "pickup",
+      "pickup": "pickup",
+      "drop": "drop",
+      "pay": 112,
+      "next": "check-in"
+    },
+    "check-in": {
+      "type": "talk",
+      "at": "market-rank",
+      "title": "Check in",
+      "speaker": "Nina · Spare keys",
+      "text": "Mae says thanks. The flat above the Market shops is empty. Take the spare key and use it as your place.",
+      "button": "Finish the job"
+    }
+  }
+}

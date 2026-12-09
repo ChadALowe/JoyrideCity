@@ -13,7 +13,7 @@ def unique_fields(pairs):
     return result
 
 
-def load_missions(directory, fleet_ids, career_source, wardrobe_source, crew_source):
+def load_missions(directory, fleet_ids, career_source, wardrobe_source, crew_source, bounds):
     venue_source = career_source.split('const VENUES=')[1].split('const TRIALS=')[0]
     venues = set(re.findall(r"\bid:'([^']+)'", venue_source))
     route_source = career_source.split('const CAREER_ROUTES = [')[1].split('CAREER_ROUTES.push')[0]
@@ -64,7 +64,7 @@ def load_missions(directory, fleet_ids, career_source, wardrobe_source, crew_sou
         check(isinstance(locations, dict), 'locations must be an object')
         for key, pos in locations.items():
             check(identifier(key), f'invalid location ID {key!r}')
-            check(isinstance(pos, list) and len(pos) == 2 and all(number(n) and abs(n) < 120 for n in pos),
+            check(isinstance(pos, list) and len(pos) == 2 and all(number(n) and bounds["min"] < n < bounds["max"] for n in pos),
                   f'{key}: expected [x, z] inside the town')
         steps = m.get('steps')
         check(isinstance(steps, dict) and bool(steps), 'steps must be a nonempty object')
@@ -73,7 +73,7 @@ def load_missions(directory, fleet_ids, career_source, wardrobe_source, crew_sou
         for sid, step in steps.items():
             check(identifier(sid) and isinstance(step, dict), f'invalid step {sid!r}')
             kind = step.get('type')
-            check(kind in ('ride', 'recover', 'drive', 'talk', 'choice'), f'{sid}: unsupported type {kind!r}')
+            check(kind in ('ride', 'haul', 'recover', 'drive', 'talk', 'choice'), f'{sid}: unsupported type {kind!r}')
             check(type(step.get('pay', 0)) is int and step.get('pay', 0) >= 0, f'{sid}: pay must be a nonnegative integer')
             if kind == 'choice':
                 check('pay' not in step, f'{sid}: place the reward on a step after the choice')
@@ -81,12 +81,14 @@ def load_missions(directory, fleet_ids, career_source, wardrobe_source, crew_sou
                 if edge in step:
                     check(label(step[edge]) and step[edge] in steps, f'{sid}: unknown {edge} step {step[edge]!r}')
             graph[sid] = [step['next']] if 'next' in step else []
-            if kind == 'ride':
+            if kind in ('ride', 'haul'):
                 reserve(step.get('route'), routes, 'ride route')
                 check(step.get('spawn') in ('depot', 'pickup', 'offer'), f'{sid}: invalid cab spawn')
                 check(step['spawn'] != 'offer' or offer['at'] in venues, f'{sid}: offer spawn requires a venue')
                 for key in ('pickup', 'drop'):
                     check(label(step.get(key)) and step[key] in locations, f'{sid}: unknown {key} location {step.get(key)!r}')
+                if kind == 'haul':
+                    check(step.get('vehicle', 'transit') in fleet_ids, f'{sid}: unknown haul vehicle')
                 passenger = step.get('passenger', {})
                 check(isinstance(passenger, dict), f'{sid}: passenger must be an object')
                 for key in ('top', 'shoes'):
@@ -156,14 +158,27 @@ def load_missions(directory, fleet_ids, career_source, wardrobe_source, crew_sou
         requires = mission['offer'].get('requires')
         if requires is None:
             continue
-        if not isinstance(requires, dict) or not all(isinstance(requires.get(k), str) for k in ('mission', 'choice', 'option')):
-            raise ValueError(f'{mission["id"]}: requires a mission, choice and option')
+        if not isinstance(requires, dict) or not isinstance(requires.get('mission'), str):
+            raise ValueError(f'{mission["id"]}: requires a mission ID')
         prior = lookup.get(requires['mission'])
-        choice = prior and prior['steps'].get(requires['choice'])
-        if not choice or choice['type'] != 'choice' or prior.get('repeatable') or not any(
-            option['id'] == requires['option'] for option in choice['options']
-        ):
-            raise ValueError(f'{mission["id"]}: unknown prerequisite outcome {requires}')
+        if not prior or prior.get('repeatable'):
+            raise ValueError(f'{mission["id"]}: unknown story prerequisite {requires}')
+        if 'choice' in requires or 'option' in requires:
+            choice_id, option_id = requires.get('choice'), requires.get('option')
+            choice = prior['steps'].get(choice_id) if isinstance(choice_id, str) else None
+            if not choice or choice.get('type') != 'choice' or not any(
+                option['id'] == option_id for option in choice['options']
+            ):
+                raise ValueError(f'{mission["id"]}: unknown prerequisite outcome {requires}')
+        intro = mission['offer'].get('introduction')
+        if intro is not None:
+            choice_id = intro.get('choice') if isinstance(intro, dict) else None
+            choice = prior['steps'].get(choice_id) if isinstance(choice_id, str) else None
+            lines = intro.get('lines') if choice else None
+            if (not choice or choice.get('type') != 'choice' or intro.get('mission') != prior['id']
+                    or not isinstance(lines, dict) or set(lines) != {o['id'] for o in choice['options']}
+                    or any(not isinstance(line, str) or not line.strip() for line in lines.values())):
+                raise ValueError(f'{mission["id"]}: introduction needs one line for every prerequisite choice')
         deps[mission['id']] = prior['id']
     for mission_id in deps:
         seen, current = set(), mission_id

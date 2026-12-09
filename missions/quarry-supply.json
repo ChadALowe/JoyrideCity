@@ -1,0 +1,48 @@
+{
+  "id": "quarry-supply",
+  "title": "4. The Quarry Road",
+  "offer": {
+    "at": "quarry",
+    "after": "chapter",
+    "text": "Isha: I need pump parts from Wharf Lane. Bring the van up to the works on Beacon Moor.",
+    "button": "Take the run",
+    "requires": {
+      "mission": "market-meter"
+    },
+    "hint": "Visit the Beacon Quarry workshop."
+  },
+  "start": "run",
+  "locations": {
+    "pickup": [
+      190.5,
+      43
+    ],
+    "drop": [
+      150,
+      169.5
+    ]
+  },
+  "steps": {
+    "run": {
+      "type": "haul",
+      "title": "4. The Quarry Road",
+      "route": "quarry-supply-route",
+      "spawn": "pickup",
+      "pickup": "pickup",
+      "drop": "drop",
+      "pay": 160,
+      "pickupButton": "Load cargo",
+      "dropButton": "Unload cargo",
+      "onPickup": "CARGO SECURED",
+      "next": "check-in"
+    },
+    "check-in": {
+      "type": "talk",
+      "at": "quarry",
+      "title": "Check in",
+      "speaker": "Isha · Workshop foreman",
+      "text": "That should get the pumps moving. The hillclimb board is up if you fancy a timed run.",
+      "button": "Finish the job"
+    }
+  }
+}

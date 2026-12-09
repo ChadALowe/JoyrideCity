@@ -54,8 +54,9 @@ On foot, use **C** or tap the weapon button to cycle equipment. Hold **Z** or th
 Add one JSON file under `missions/`, then run `python3 src/build.py`. Use `market-fare.json` for a repeatable job and `after-hours.json` for a story with choices and different dialogue at the end. The game embeds the files in `index.html`.
 
 - Define an `offer` at `dispatch`, `cafe` or `workshop`. Use `after: "chapter"` to unlock it after the intro, or omit `after` for immediate availability. Set `repeatable: true` for jobs that come back after completion.
-- Use named `locations` for town coordinates `[x, z]`. A step can be a `ride` with a pickup and drop-off, a `recover` with a vehicle and location, a `drive` to a stop, a `talk` at a venue, or a `choice` with buttons that point to different next steps.
+- Use named `locations` for town coordinates `[x, z]`. A step can be a `ride` or `haul` with a pickup and drop-off, a `recover` with a vehicle and location, a `drive` to a stop, a `talk` at a venue, or a `choice` with buttons that point to different next steps.
 - Set `next` to advance after a step. Omit it to finish. A cancelled ride, recovery or drive step can use `cancel` to return to a named step. Add `pay` to the step that earns the reward, once.
+- Set `offer.requires.mission` to unlock after a story mission. Add `choice` and `option` under `requires` to require a particular decision.
 - Keep published mission, step, route, call and choice IDs stable. Those IDs connect existing saves to your content. The build checks for duplicates, missing locations, invalid branches, repeat loops and unreachable steps before writing the game.
 
 ### Street market
@@ -73,3 +74,13 @@ Finish the opening career chapter and find **Kit at the Canal Rooks’ towpath p
 Press **L** or tap **Log** to check your current objective and completed story choices. You can also open the journal from the safehouse desk. **B** or **Map** opens the town map, with a legend for jobs, crew contacts, shops, the depot, and home.
 
 Drag the map to pan, pinch or use **+** and **−** to zoom, and tap or click to place a waypoint. With the map focused, use the arrow keys to pan and **Enter** to place a waypoint at the center. Personal waypoints save in the browser and take priority in driving directions until you clear them. The city pauses while the map is open. Touch devices start at 180p and can change rendering resolution with **Pixels**.
+
+### Beyond the Canal
+
+Drive east over either canal bridge to **East Docks**, south across Bilston Road to **Crown Market**, or take Beacon Road up to **Beacon Moor**. Open **Map** and zoom out to see all four districts. At street zoom, place a waypoint and follow the road route across district boundaries.
+
+After *Crossing the Canal*, open **Jobs** and accept **Across the Wharf**. The six missions introduce Ellis at the docks, Nina at Crown Taxi Rank, and Isha at Beacon Quarry. Finish **On the Meter** for access to the Market Flat, including the shared stash, wardrobe, and home checkpoint. **Crown Threads** is open in free roam and shares your clothing inventory with Threads.
+
+The districts offer recovery, freight, fares, and the Beacon Hillclimb. The final story choice unlocks either the repeatable Quarry Freight Contract or the Waterfront Taxi Contract. Find the hillclimb under **Jobs** after **The Quarry Road** and drive to the start marker.
+
+District roads, lots, and map labels live in `src/city_layout.json`. Keep published locations stable so old jobs and waypoints remain valid. The road graph feeds traffic, reset points, and navigation. The game activates nearby terrain and collision tiles and keeps ground under active job vehicles. It uses a fixed traffic budget and draws the city map independently of the 3D scene.

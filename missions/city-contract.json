@@ -1,0 +1,57 @@
+{
+  "id": "city-contract",
+  "title": "6. A Regular Run",
+  "offer": {
+    "at": "dispatch",
+    "after": "chapter",
+    "text": "Ellis and Nina have offered you regular shifts. Choose which lead to follow.",
+    "button": "Review contracts",
+    "requires": {
+      "mission": "beacon-last-fare"
+    }
+  },
+  "start": "contract",
+  "locations": {},
+  "steps": {
+    "contract": {
+      "type": "choice",
+      "title": "Choose a regular contract",
+      "text": "Ellis offers weekly dock runs. Nina can put you on the evening taxi rota.",
+      "button": "Choose a contract",
+      "options": [
+        {
+          "id": "freight",
+          "title": "Dock freight",
+          "text": "Run freight between the docks and Beacon Quarry.",
+          "button": "Back Ellis",
+          "next": "freight"
+        },
+        {
+          "id": "taxi",
+          "title": "Crown taxi rota",
+          "text": "Work late fares between the Market and waterfront.",
+          "button": "Back Nina",
+          "next": "taxi"
+        }
+      ]
+    },
+    "freight": {
+      "type": "talk",
+      "at": "docks",
+      "title": "Sign on at the docks",
+      "speaker": "Ellis · Freight contract",
+      "text": "You’re on my books. Come by whenever you want another shift.",
+      "button": "Sign the freight contract",
+      "pay": 120
+    },
+    "taxi": {
+      "type": "talk",
+      "at": "market-rank",
+      "title": "Sign on at the rank",
+      "speaker": "Nina · Taxi contract",
+      "text": "I’ll put the direct number on the board. Come back any evening you want to drive.",
+      "button": "Sign the taxi contract",
+      "pay": 120
+    }
+  }
+}

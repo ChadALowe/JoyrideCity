@@ -1,5 +1,48 @@
 // ---------- town.js: Tipton-ish town layout + living-town simulation (pure data, no three / cannon) ----------
-export const XS = [-30, 10, 50, 90], ZS = [-84, -30, 24, 78];
+const TIPTON_X=CITY_LAYOUT.tipton.x, TIPTON_Z=CITY_LAYOUT.tipton.z;
+const expansionRoads=CITY_LAYOUT.districts.flatMap(d=>d.roads);
+function streetAxis(tipton,indices){
+  return [...new Set([...tipton,...expansionRoads.flatMap(road=>indices.map(i=>road[i]))])].sort((a,b)=>a-b);
+}
+export const XS=streetAxis(TIPTON_X,[1,3]), ZS=streetAxis(TIPTON_Z,[2,4]);
+const NAMES_V=['Hurst Lane','Owen Street','Castle Hill Road','Tipton Road'];
+const NAMES_H=['Dudley Road','Toll End Road','Park Lane','Bilston Road'];
+const townRoads=[
+  ...TIPTON_X.map((x,i)=>[NAMES_V[i],x,TIPTON_Z[0],x,TIPTON_Z.at(-1)]),
+  ...TIPTON_Z.map((z,i)=>[NAMES_H[i],TIPTON_X[0],z,TIPTON_X.at(-1),z]),
+];
+const allRoads=[...townRoads,...expansionRoads];
+const allArms=new Map();
+const roadEdges=[];
+for(const [name,x0,z0,x1,z1] of allRoads){
+  const i=XS.indexOf(x0),j=ZS.indexOf(z0),ni=XS.indexOf(x1),nj=ZS.indexOf(z1);
+  const direction=i===ni ? 1 : 0;
+  const dx=1-direction,dz=direction,steps=ni-i+nj-j;
+  for(let step=0;step<steps;step++){
+    const a=i+step*dx,b=j+step*dz,c=a+dx,d=b+dz;
+    const first=`${a},${b}`,last=`${c},${d}`;
+    if(!allArms.has(first)) allArms.set(first,[]);
+    if(!allArms.has(last)) allArms.set(last,[]);
+    allArms.get(first).push(direction);
+    allArms.get(last).push(direction+2);
+    roadEdges.push({name,x0:XS[a],z0:ZS[b],x1:XS[c],z1:ZS[d]});
+  }
+}
+const roadJunctions=[...allArms.keys()].map(key=>key.split(',').map(Number));
+const depotRoad={name:'Fleet Depot',x0:-114,z0:0,x1:TIPTON_X[0],z1:0};
+const navigationRoads=[...roadEdges,depotRoad];
+function closestRoad(x,z,roads=navigationRoads){
+  let closest=null,best=Infinity;
+  for(const road of roads){
+    const px=Math.max(road.x0,Math.min(road.x1,x)),pz=Math.max(road.z0,Math.min(road.z1,z));
+    const gap=(x-px)**2+(z-pz)**2;
+    if(gap<best){closest=road;best=gap;}
+  }
+  return {road:closest,distance:Math.sqrt(best)};
+}
+function districtAt(x,z){
+  return CITY_LAYOUT.districts.find(({bounds:[x0,z0,x1,z1]})=>x>=x0 && x<x1 && z>=z0 && z<z1);
+}
 export const RHW = 5, LANE = 2.1, PC = 6.5, STOPD = 8.6, BLD = 8;
 export const CASTLE = { x: 70, z: -57, P: 6, R: 12.5, H: 3.4, sy: 1.6 };
 export function castleParts() {
@@ -14,7 +57,8 @@ export const CANAL = { z0: 48, z1: 54 };
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const lft = d => [DIRS[d][1], -DIRS[d][0]];
 export const isRound = (i, j) => i === 1 && j === 1;
-export const armsOf = (i, j) => { const a = []; if (i < XS.length - 1) a.push(0); if (j < ZS.length - 1) a.push(1); if (i > 0) a.push(2); if (j > 0) a.push(3); return a; };
+export const armsOf = (i,j) => allArms.get(`${i},${j}`) ?? [];
+const isSignal=(i,j)=>!isRound(i,j) && i<TIPTON_X.length && j<TIPTON_Z.length;
 const mulberry = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -60,10 +104,10 @@ function juncPiece(i, j, din, dout) {
 const nodePos = (i, j, cx, cz) => [XS[i] + (cx ? PC : -PC), ZS[j] + (cz ? PC : -PC)];
 function pedNbrs(i, j, cx, cz) {
   const o = [], ar = armsOf(i, j);
-  if (cx === 1 && i < XS.length - 1) o.push({ to: [i + 1, j, 0, cz], type: 'walk' });
-  if (cx === 0 && i > 0) o.push({ to: [i - 1, j, 1, cz], type: 'walk' });
-  if (cz === 1 && j < ZS.length - 1) o.push({ to: [i, j + 1, cx, 0], type: 'walk' });
-  if (cz === 0 && j > 0) o.push({ to: [i, j - 1, cx, 1], type: 'walk' });
+  if (cx === 1 && ar.includes(0)) o.push({ to: [i + 1, j, 0, cz], type: 'walk' });
+  if (cx === 0 && ar.includes(2)) o.push({ to: [i - 1, j, 1, cz], type: 'walk' });
+  if (cz === 1 && ar.includes(1)) o.push({ to: [i, j + 1, cx, 0], type: 'walk' });
+  if (cz === 0 && ar.includes(3)) o.push({ to: [i, j - 1, cx, 1], type: 'walk' });
   if (ar.includes(cz ? 1 : 3)) o.push({ to: [i, j, 1 - cx, cz], type: 'cross', axis: 1, J: [i, j] });
   if (ar.includes(cx ? 0 : 2)) o.push({ to: [i, j, cx, 1 - cz], type: 'cross', axis: 0, J: [i, j] });
   return o;
@@ -85,9 +129,9 @@ export function makeTown(specs, nCars = 28, nPeds = 46, seed = 5) {
   function newCar(away) {
     const t = pickType(), spec = specs[t], v = Math.floor(rnd() * 4);
     for (let tries = 0; tries < 60; tries++) {
-      const i = Math.floor(rnd() * XS.length), j = Math.floor(rnd() * ZS.length), ar = armsOf(i, j), d = ar[Math.floor(rnd() * ar.length)];
+      const [i,j]=roadJunctions[Math.floor(rnd()*roadJunctions.length)], ar=armsOf(i,j), d=ar[Math.floor(rnd()*ar.length)];
       const piece = roadPiece(i, j, d), u = 6 + rnd() * Math.max(1, piece.len - 18), [x, z, hd] = atPiece(piece, u);
-      if ((away && Math.hypot(away.x-x,away.z-z)<48) || T.cars.some(c => Math.hypot(c.x - x, c.z - z) < 9)) continue;
+      if ((away && (Math.hypot(away.x-x,away.z-z)<48 || Math.hypot(away.x-x,away.z-z)>115)) || T.cars.some(c => Math.hypot(c.x - x, c.z - z) < 9)) continue;
       const car = { id: T.nextId++, idx: t * 4 + v, L: spec.L, W: spec.W, x, z, hd, v: 0, vmax: (HEAVY.has(spec.id) ? 6.8 : 8.6) + rnd() * 1.8, piece, u, nextDir: pickDir(piece.ni, piece.nj, d), stuck: 0, ghost: 0, blocker: 0, _n: null, spin: 0 };
       T.cars.push(car); return car;
     }
@@ -106,7 +150,7 @@ export function makeTown(specs, nCars = 28, nPeds = 46, seed = 5) {
   const near = (x, z, r, self) => { for (const c of T.cars) if (c !== self && (c.x - x) ** 2 + (c.z - z) ** 2 < r * r) return true; for (const e of T.ext) if ((e.x - x) ** 2 + (e.z - z) ** 2 < r * r) return true; return false; };
   function canGo(c, sd) {
     const p = c.piece, ni = p.ni, nj = p.nj, J = [XS[ni], ZS[nj]];
-    if (!isRound(ni, nj)) {
+    if (isSignal(ni,nj)) {
       const s = sigState(ni, nj, p.d % 2 === 0 ? 0 : 1, T.t);
       if (s === 'R') { c.why = 'red'; return false; }
       if (s === 'A' && !(sd < c.v * c.v / 9 + 0.3)) { c.why = 'amber'; return false; }
@@ -157,9 +201,19 @@ export function makeTown(specs, nCars = 28, nPeds = 46, seed = 5) {
   }
 
   // ---- pedestrians ----
-  function newPed(p) {
+  function newPed(p,focus) {
     p = p || { id: T.nextId++, variant: Math.floor(rnd() * 12) };
-    do { p.i = Math.floor(rnd() * XS.length); p.j = Math.floor(rnd() * ZS.length); p.cx = rnd() < 0.5 ? 1 : 0; p.cz = rnd() < 0.5 ? 1 : 0; } while (!pedNbrs(p.i, p.j, p.cx, p.cz).length); p.prev = null;
+    const nearby=focus && roadJunctions.filter(([i,j])=>{
+      const distance=Math.hypot(XS[i]-focus.x,ZS[j]-focus.z);
+      return distance>44 && distance<115;
+    });
+    const junctions=nearby?.length ? nearby : roadJunctions;
+    do {
+      [p.i,p.j]=junctions[Math.floor(rnd()*junctions.length)];
+      p.cx=rnd()<.5 ? 1 : 0;
+      p.cz=rnd()<.5 ? 1 : 0;
+    } while(!pedNbrs(p.i,p.j,p.cx,p.cz).length);
+    p.prev=null;
     p.speed = 1.1 + rnd() * 0.6; p.state = 'walk'; p.wait = 0; p.phase = rnd() * 6; p.y = 0; p.t = 0;
     const [x, z] = nodePos(p.i, p.j, p.cx, p.cz); p.x = x; p.z = z; p.edge = null; p.onRoad = false;
     chooseEdge(p); return p;
@@ -175,7 +229,7 @@ export function makeTown(specs, nCars = 28, nPeds = 46, seed = 5) {
   }
   function crossOK(p) {
     const e = p.edge, [i, j] = e.J, mx = (p.a[0] + p.b[0]) / 2, mz = (p.a[1] + p.b[1]) / 2;
-    if (isRound(i, j)) return !near(mx, mz, 11, null);
+    if (!isSignal(i,j)) return !near(mx,mz,11,null);
     return sigPedOK(i, j, e.axis, T.t) && !near(mx, mz, 6, null);
   }
   function stepPed(p, dt) {
@@ -204,6 +258,10 @@ export function makeTown(specs, nCars = 28, nPeds = 46, seed = 5) {
   function chooseEdgeNoCross(p) { const ws = pedNbrs(p.i, p.j, p.cx, p.cz).filter(o => o.type === 'walk'); if (!ws.length) { p.wait = 0; return; } p.edge = ws[0]; p.prev = null; const b = nodePos(...ws[0].to); p.b = b; p.len = Math.hypot(b[0] - p.a[0], b[1] - p.a[1]); p.state = 'walk'; p.u = 0; p.wait = 0; p.hd = Math.atan2(b[0] - p.a[0], b[1] - p.a[1]); }
 
   T.spawnTraffic = newCar;
+  T.relocatePedestrian = focus => {
+    const far=T.peds.find(p=>p.state!=='down' && Math.hypot(p.x-focus.x,p.z-focus.z)>120);
+    if(far) newPed(far,focus);
+  };
   T.reactToImpact = point => {
     for (const p of T.peds){
       if (p.state!=='walk' || Math.hypot(p.x-point.x,p.z-point.z)>7) continue;
@@ -212,15 +270,16 @@ export function makeTown(specs, nCars = 28, nPeds = 46, seed = 5) {
     }
   };
   T.removeCar = c => { const k = T.cars.indexOf(c); if (k >= 0) T.cars.splice(k, 1); };
-  T.update = function (dt, ext) {
+  T.update = function (dt, ext,focus) {
     dt = Math.min(dt, 0.1); T.t += dt; T.ext = ext || []; T.events.length = 0;
     obsList.length = 0;
     for (const c of T.cars) obsList.push({ x: c.x, z: c.z, hd: c.hd, L: c.L, W: c.W, id: c.id, k: 'car', ref: c });
     for (const e of T.ext) obsList.push({ x: e.x, z: e.z, hd: e.hd, L: e.L, W: e.W, id: -1, k: 'ext', ref: e });
     for (const p of T.peds) if (p.onRoad && p.state === 'walk') obsList.push({ x: p.x, z: p.z, hd: 0, L: 0.6, W: 0.6, id: p.id, k: 'ped', ref: p });
-    for (const c of T.cars) stepCar(c, dt);
+    for (const c of T.cars) if(!focus || Math.hypot(c.x-focus.x,c.z-focus.z)<125) stepCar(c,dt);
     for (const p of T.peds) {
-      stepPed(p, dt);
+      if(focus && Math.hypot(p.x-focus.x,p.z-focus.z)>125) continue;
+      stepPed(p,dt);
       if (p.state === 'down') continue;
       for (const e of T.ext) {
         if (Math.abs(e.v) < 2.2) continue; const dx = p.x - e.x, dz = p.z - e.z, hx = Math.sin(e.hd), hz = Math.cos(e.hd);
@@ -238,8 +297,13 @@ export function makeTown(specs, nCars = 28, nPeds = 46, seed = 5) {
 }
 
 // ---------- street names ----------
-const NAMES_V = ['Hurst Lane', 'Owen Street', 'Castle Hill Road', 'Tipton Road'], NAMES_H = ['Dudley Road', 'Toll End Road', 'Park Lane', 'Bilston Road'];
 export function streetAt(x, z) {
+  const district=districtAt(x,z);
+  if(district){
+    const {road,distance}=closestRoad(x,z);
+    return distance<8 ? road.name : district.name;
+  }
+  const XS=TIPTON_X, ZS=TIPTON_Z;
   let bv = 99, iv = 0, bh = 99, ih = 0;
   for (let i = 0; i < XS.length; i++) if (Math.abs(x - XS[i]) < bv) { bv = Math.abs(x - XS[i]); iv = i; }
   for (let j = 0; j < ZS.length; j++) if (Math.abs(z - ZS[j]) < bh) { bh = Math.abs(z - ZS[j]); ih = j; }
@@ -257,6 +321,7 @@ export function streetAt(x, z) {
 
 // ---------- static layout: houses, shops, furniture ----------
 export function makeLayout() {
+  const XS=TIPTON_X, ZS=TIPTON_Z;
   const r = mulberry(4242), pick = a => a[Math.floor(r() * a.length)], ra = (a, b) => a + (b - a) * r();
   const Lo = { houses: [], walls: [], trees: [], lamps: [], poles: [], props: [], parked: [], boats: [], blocks: [], stripes: [], bays: [], clothingShop: null };
   const BRICK = [0xa8432f, 0xb5653a, 0x8a3b2c, 0xc9a56b, 0xb04a34, 0x9c5a3c, 0xd8cfb8], ROOF = [0x4a4f5a, 0xb8582f, 0x5a5e68, 0x6b4a3a], DOOR = [0xc0392b, 0x2a5db0, 0x2e8b57, 0x1b1b1f, 0xe0b020, 0x7a3fa0, 0xeeeeee];

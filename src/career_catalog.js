@@ -19,9 +19,14 @@ const VENUES=[
   {id:'safehouse',name:'Toll End Safehouse',paint:0x627777,ox:414,oz:300},
   {id:'workshop',name:'Hurst Works',contact:'Ravi · Mechanic',paint:0x548586,ox:338,oz:300},
   {id:'cafe',name:'Canal Cup',contact:'Jo · Café owner',paint:0xb46843,ox:376,oz:300},
+  {id:'docks',name:'East Docks Dispatch',contact:'Ellis · Dock dispatcher',kind:'office',greeting:'The yard works around the tide. Check the board for the next run.',paint:0x51737d,ox:338,oz:332},
+  {id:'market-rank',name:'Crown Taxi Rank',contact:'Nina · Rank operator',kind:'office',greeting:'There is usually a fare waiting at the square.',paint:0x9e6c4f,ox:376,oz:332},
+  {id:'quarry',name:'Beacon Quarry Works',contact:'Isha · Workshop foreman',kind:'office',greeting:'The track is open. Watch the bends above the reservoir.',paint:0x7e795d,ox:414,oz:332},
+  {id:'market-flat',name:'Market Flat',kind:'safehouse',unlock:'market-meter',paint:0x766574,ox:452,oz:332},
 ];
 const TRIALS=[
   {id:'depot-sprint',name:'Depot Sprint',gates:[[-37,0],[-30,-22],[-12,-30],[10,-8],[15,24]]},
+  {id:'beacon-hillclimb',name:'Beacon Hillclimb',unlock:'quarry-supply',start:[137,128],gates:[[158,126],[186,143],[207,174],[234,191],[234,219],[207,222]]},
   {id:'canal-loop',name:'Canal Run',gates:[[-30,17],[-12,24],[10,59],[30,78],[50,56],[72,24]]},
 ];
 const LOCAL_JOBS={

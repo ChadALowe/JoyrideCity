@@ -1,0 +1,38 @@
+{
+  "id": "market-night-fare",
+  "title": "After Closing",
+  "offer": {
+    "at": "market-rank",
+    "after": "chapter",
+    "text": "Pick up a café worker after closing and bring them back to the square.",
+    "button": "Take the fare",
+    "requires": {
+      "mission": "market-meter"
+    },
+    "hint": "Talk to Nina at Crown Taxi Rank."
+  },
+  "start": "run",
+  "locations": {
+    "pickup": [
+      29,
+      73.5
+    ],
+    "drop": [
+      39,
+      130.4
+    ]
+  },
+  "steps": {
+    "run": {
+      "type": "ride",
+      "title": "After Closing",
+      "route": "market-night-fare-route",
+      "spawn": "pickup",
+      "pickup": "pickup",
+      "drop": "drop",
+      "pay": 116
+    }
+  },
+  "repeatable": true,
+  "time": "evening"
+}

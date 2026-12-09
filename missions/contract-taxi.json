@@ -1,0 +1,40 @@
+{
+  "id": "contract-taxi",
+  "title": "Waterfront Taxi Contract",
+  "offer": {
+    "at": "market-rank",
+    "after": "chapter",
+    "text": "Collect a late-shift worker in the docks and bring them to the Market.",
+    "button": "Take the fare",
+    "requires": {
+      "mission": "city-contract",
+      "choice": "contract",
+      "option": "taxi"
+    },
+    "hint": "Talk to Nina at Crown Taxi Rank."
+  },
+  "start": "run",
+  "locations": {
+    "pickup": [
+      182,
+      64
+    ],
+    "drop": [
+      75,
+      130.4
+    ]
+  },
+  "steps": {
+    "run": {
+      "type": "ride",
+      "title": "Waterfront Taxi Contract",
+      "route": "contract-taxi-route",
+      "spawn": "pickup",
+      "pickup": "pickup",
+      "drop": "drop",
+      "pay": 148
+    }
+  },
+  "repeatable": true,
+  "time": "evening"
+}

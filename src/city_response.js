@@ -25,7 +25,7 @@ function clearPolice(){
   report=null; lastPoliceClear=performance.now();
 }
 function startPatrol(focus){
-  const junctions=XS.flatMap(x=>ZS.map(z=>({x,z:z+2})));
+  const junctions=roadJunctions.map(([i,j])=>({x:XS[i],z:ZS[j]+2}));
   const choices=junctions.filter(p=>distanceTo(p,focus)>28 && distanceTo(p,focus)<62 &&
     vehicles.every(e=>distanceTo(vehPos(e),p)>5));
   choices.sort((a,b)=>distanceTo(a,report.last)-distanceTo(b,report.last));

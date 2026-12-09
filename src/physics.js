@@ -1,26 +1,35 @@
 import * as CANNON from 'cannon-es';
 
 // ---------- world layout (shared by physics + rendering) ----------
-export const SIZE = 240, ELEM = 2, HALF = SIZE / 2;
+const TIPTON_HALF=120, TIPTON_SIZE=240, ELEM=2, TILE=48;
+const WORLD_MIN=CITY_LAYOUT.bounds.min, WORLD_MAX=CITY_LAYOUT.bounds.max;
+const SIZE=WORLD_MAX-WORLD_MIN, WORLD_CENTER=(WORLD_MAX+WORLD_MIN)/2;
+function inWorld(x,z,margin=0){
+  return x>=WORLD_MIN+margin && x<=WORLD_MAX-margin && z>=WORLD_MIN+margin && z<=WORLD_MAX-margin;
+}
+const worldTiles=[];
+for(let x=WORLD_MIN;x<WORLD_MAX;x+=TILE) for(let z=WORLD_MIN;z<WORLD_MAX;z+=TILE) worldTiles.push({x,z});
+function tileDistance(tile,point){
+  return Math.hypot(Math.max(tile.x-point.x,0,point.x-tile.x-TILE),Math.max(tile.z-point.z,0,point.z-tile.z-TILE));
+}
 export const DEPOT = { x0: -116, x1: -70, z0: -72, z1: 72 };
 export const YARD = { x0: -118, x1: -33, z0: -82, z1: 82 };
 const rectDist = (R, x, z) => Math.hypot(Math.max(R.x0 - x, 0, x - R.x1), Math.max(R.z0 - z, 0, z - R.z1));
 export const depotDist = (x, z) => rectDist(DEPOT, x, z);
 export const yardDist = (x, z) => rectDist(YARD, x, z);
 const sstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-export const roadDist = (x, z) => {
-  let d = 99;
-  if (z > ZS[0] - 6 && z < ZS[3] + 6) for (const a of XS) d = Math.min(d, Math.abs(x - a));
-  if (x > XS[0] - 6 && x < XS[3] + 6) for (const b of ZS) d = Math.min(d, Math.abs(z - b));
-  return d;
-};
+const roadDist=(x,z)=>closestRoad(x,z).distance;
 export function hgt(x, z) {
   const dd = Math.hypot(x - CASTLE.x, (z - CASTLE.z) / CASTLE.sy);
   const hill = CASTLE.H * (1 - sstep(CASTLE.P, CASTLE.R, dd));
-  const ox = Math.max(XS[0] - 12 - x, 0, x - (XS[3] + 12)), oz = Math.max(ZS[0] - 12 - z, 0, z - (ZS[3] + 12)), out = Math.hypot(ox, oz);
+  const ox=Math.max(-42-x,0,x-102), oz=Math.max(-96-z,0,z-90), out=Math.hypot(ox,oz);
   const roll = Math.max(0, Math.sin(x * 0.07) * Math.cos(z * 0.06) * 3 + Math.sin(x * 0.17 + 1.3) * Math.sin(z * 0.13) * 1.1 + 2);
-  const edge = Math.max(0, Math.abs(x) - (HALF - 12), Math.abs(z) - (HALF - 12)) * 0.9;
-  return hill + (roll * sstep(2, 18, out) + edge) * sstep(2, 14, yardDist(x, z));
+  const edge=Math.max(0,WORLD_MIN+12-x,x-WORLD_MAX+12,WORLD_MIN+12-z,z-WORLD_MAX+12)*.9;
+  const districtBlend=sstep(80,106,Math.max(x,z));
+  const moor=sstep(100,170,x)*sstep(94,172,z);
+  const ridge=moor*(3.5 + 3.8*sstep(171,230,x));
+  const country=roll*sstep(2,18,out)*(1-.93*districtBlend);
+  return hill+ridge+(country+edge)*sstep(2,14,yardDist(x,z));
 }
 
 // ---------- physics world ----------
@@ -32,13 +41,25 @@ export function createWorld(Lo) {
   world.defaultContactMaterial.friction = 0.4;
   world.defaultContactMaterial.restitution = 0.1;
 
-  const n = SIZE / ELEM + 1, data = [];
-  for (let i = 0; i < n; i++) { data.push([]); for (let j = 0; j < n; j++) data[i].push(hgt(-HALF + i * ELEM, HALF - j * ELEM)); }
-  const ground = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC });
-  ground.addShape(new CANNON.Heightfield(data, { elementSize: ELEM }));
-  ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
-  ground.position.set(-HALF, 0, HALF); ground.isGround = true;
-  world.addBody(ground);
+  const activeTiles=new Map();
+  function updateGround(points){
+    for(const tile of worldTiles){
+      if(!points.some(point=>tileDistance(tile,point)<72)){
+        const ground=activeTiles.get(tile);
+        if(ground){world.removeBody(ground);activeTiles.delete(tile);}
+        continue;
+      }
+      if(activeTiles.has(tile)) continue;
+      const n=TILE/ELEM+1;
+      const data=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>hgt(tile.x+i*ELEM,tile.z+TILE-j*ELEM)));
+      const ground=new CANNON.Body({mass:0,shape:new CANNON.Heightfield(data,{elementSize:ELEM})});
+      ground.quaternion.setFromEuler(-Math.PI/2,0,0);
+      ground.position.set(tile.x,0,tile.z+TILE);
+      ground.isGround=true;
+      world.addBody(ground);
+      activeTiles.set(tile,ground);
+    }
+  }
   const flat = new CANNON.Body({ mass: 0 }); flat.addShape(new CANNON.Plane()); flat.quaternion.setFromEuler(-Math.PI / 2, 0, 0); flat.isGround = true; world.addBody(flat);
 
   const box = (x, y, z, hx, hy, hz, ry = 0) => { const b = new CANNON.Body({ mass: 0 }); b.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz))); b.position.set(x, y, z); if (ry) b.quaternion.setFromEuler(0, ry, 0); world.addBody(b); return b; };
@@ -50,7 +71,10 @@ export function createWorld(Lo) {
   for (const l of Lo.lamps) box(l.x, 2, l.z, 0.2, 2, 0.2);
   for (const p of Lo.poles) box(p.x, 1.5, p.z, 0.2, 1.5, 0.2);
   for (const f of Lo.furn) { if (f.kind === 'bus') box(f.x, 1.2, f.z, 0.5, 1.2, 1.7); else if (f.kind === 'phone') box(f.x, 1.2, f.z, 0.5, 1.2, 0.5); else box(f.x, 0.8, f.z, 0.35, 0.8, 0.35); }
-  const H = HALF - 1.2; box(0, 3, -H, HALF, 3, 0.6); box(0, 3, H, HALF, 3, 0.6); box(-H, 3, 0, 0.6, 3, HALF); box(H, 3, 0, 0.6, 3, HALF);
+  for(const boundary of [WORLD_MIN+1.2,WORLD_MAX-1.2]){
+    box(WORLD_CENTER,8,boundary,SIZE/2,8,.6);
+    box(boundary,8,WORLD_CENTER,.6,8,SIZE/2);
+  }
 
   const dyn = [];
   for (const p of Lo.props) {
@@ -63,7 +87,7 @@ export function createWorld(Lo) {
   for (const b of world.bodies) if (!b.material) b.material = world.defaultMaterial;
   world.slick = new CANNON.Material('chassis');
   world.addContactMaterial(new CANNON.ContactMaterial(world.slick, world.defaultMaterial, { friction: 0.05, restitution: 0.05 }));
-  return { world, dyn };
+  return {world,dyn,updateGround,activeTiles};
 }
 
 // ---------- vehicles (any spec from fleet.json) ----------

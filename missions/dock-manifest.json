@@ -1,0 +1,48 @@
+{
+  "id": "dock-manifest",
+  "title": "2. The Missing Manifest",
+  "offer": {
+    "at": "docks",
+    "after": "chapter",
+    "text": "Ellis: Collect the locked manifest case at the freight yard and take it across to Nina.",
+    "button": "Take the run",
+    "requires": {
+      "mission": "dock-opening"
+    },
+    "hint": "Visit the East Docks dispatch office."
+  },
+  "start": "run",
+  "locations": {
+    "pickup": [
+      161,
+      28.4
+    ],
+    "drop": [
+      72,
+      130.4
+    ]
+  },
+  "steps": {
+    "run": {
+      "type": "haul",
+      "title": "2. The Missing Manifest",
+      "route": "dock-manifest-route",
+      "spawn": "pickup",
+      "pickup": "pickup",
+      "drop": "drop",
+      "pay": 135,
+      "pickupButton": "Load cargo",
+      "dropButton": "Unload cargo",
+      "onPickup": "CARGO SECURED",
+      "next": "check-in"
+    },
+    "check-in": {
+      "type": "talk",
+      "at": "market-rank",
+      "title": "Check in",
+      "speaker": "Nina · Taxi rank",
+      "text": "You saved our driver a run. When the cab comes free, I have a fare waiting.",
+      "button": "Finish the job"
+    }
+  }
+}

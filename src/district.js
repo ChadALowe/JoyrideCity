@@ -11,6 +11,12 @@ function prepareVenueSites(){
   const cafe=Lo.houses.find(h=>h.kind==='house' && h.f===1 && h.z>58 && h.x>15);
   const safehouse=Lo.houses.find(h=>h.kind==='house' && h.f===1 && h.z<-38 && h.z>-50 && h.x<0);
   const sites={workshop:works,cafe,safehouse};
+  for(const lot of CITY_LAYOUT.districts.flatMap(d=>d.lots)){
+    if(!lot.venue) continue;
+    const house={...lot,f:1};
+    if(lot.venue==='market-clothes') Lo.marketClothes=house;
+    else sites[lot.venue]=house;
+  }
   for(const venue of VENUES){
     const house=sites[venue.id];
     if (!house) continue;
@@ -30,7 +36,7 @@ function buildVenueSigns(){
       ctx.fillStyle='#243438';ctx.fillRect(0,0,256,44);ctx.fillStyle='#f6d69b';
       ctx.font='bold 25px monospace';ctx.textAlign='center';ctx.fillText(venue.name.toUpperCase(),128,30);
     })}));
-    sign.position.set(x-Math.sin(hd)*1.68,3.55,z-Math.cos(hd)*1.68);sign.rotation.y=hd;scene.add(sign);
+    sign.position.set(x-Math.sin(hd)*1.68,hgt(x,z)+3.55,z-Math.cos(hd)*1.68);sign.rotation.y=hd;scene.add(sign);
   }
 }
 function venueDoor(venue){
@@ -44,7 +50,7 @@ function venueEntry(){ return venueInside ? {x:venueInside.ox,z:venueInside.oz-3
 
 function buildVenueInteriors(){
   for(const venue of VENUES){
-    const room=new THREE.Group(), cafe=venue.id==='cafe', safehouse=venue.id==='safehouse';
+    const room=new THREE.Group(), cafe=venue.id==='cafe', safehouse=isSafehouse(venue);
     room.position.set(venue.ox,0,venue.oz);
     const box=(x,y,z,w,h,d,color)=>{
       const part=wardrobePart(room,color,x,y,z,w,h,d);
@@ -69,7 +75,7 @@ function buildVenueInteriors(){
       box(0,1.12,3.3,4.5,.13,1.02,cafe?0x674530:0x2b3840);
     }
     if(safehouse) furnishSafehouse(box,fixture);
-    else if(cafe){
+    else if(cafe || venue.kind==='office'){
       for(const x of [-3.75,3.75]){
         for(const z of [-1.7,1.2]){
           fixture(x,z,1.38,.86,.96,0x6e513d);
@@ -119,14 +125,14 @@ function venueInteract(){
   if(distanceTo(p,{x:v.ox,z:v.oz+2})>2.4){ toast('WALK TO THE COUNTER'); return; }
   if(atSafehouse()){ showSafehouse(); return; }
   if(!careerModal(v.name,'venue')) return;
-  careerRow(v.contact,v.id==='cafe' ? 'Morning. Fancy a run for the café?' : 'Welcome to Hurst Works. Need a motor or fancy a parts run?');
+  careerRow(v.contact,v.greeting ?? (v.id==='cafe' ? 'Morning. Fancy a run for the café?' : 'Welcome to Hurst Works. Need a motor or fancy a parts run?'));
   if(v.id==='workshop') careerButton(careerContent,'Vehicle showroom',()=>showMyGarage(true));
   addMissionsAtVenue(v);
   if(chapterStep()!=='complete'){
     careerRow('Finish your first shifts','Mags at Fleet Depot will get you started.');
     return;
   }
-  for(const id of LOCAL_JOBS[v.id]){
+  for(const id of LOCAL_JOBS[v.id] ?? []){
     const route=CAREER_ROUTES.find(r=>r.id===id);
     const unlocked=id===LOCAL_JOBS[v.id][0] || wardrobe.career.locals.includes(LOCAL_JOBS[v.id][0]);
     careerButton(careerRow(route.name,unlocked?`£${route.pay}`:'Complete the first local job to unlock.'),
@@ -139,6 +145,7 @@ function venueInteract(){
 function addTrialsToDispatch(){
   if(chapterStep()!=='complete') return;
   for(const course of TRIALS){
+    if(course.unlock && !missionCompleted(course.unlock)) continue;
     const best=wardrobe.career.best[course.id];
     const summary=Number.isFinite(best)?`Best time · ${best.toFixed(1)}s`:'Drive through each checkpoint in order.';
     careerButton(careerRow(course.name,summary),'Enter time trial',()=>{
@@ -151,8 +158,7 @@ function trialUpdate(focus,dt){
   if(!trial || inShop || careerView) return;
   if(trial.started) trial.time+=dt;
   if(onFoot) return;
-  const target=trial.started ? stopAt(trial.course.gates[trial.index]) : RECOVERY_BAY;
-  if(!trial.started || distanceTo(focus,target)>6) return;
+  if(!trial.started || distanceTo(focus,stopAt(trial.course.gates[trial.index]))>6) return;
   trial.index++;
   if(trial.index<trial.course.gates.length) return;
   const {id}=trial.course, old=wardrobe.career.best[id];
@@ -189,6 +195,8 @@ function updateDistrictTime(dt){
   streetGroundMat.emissiveIntensity=lampGlow*.88;
   shopfrontGlass.emissiveIntensity=lampGlow*.64;
   lampBulbMat.color.copy(unlitBulb).lerp(litBulb,lampGlow);
+  expansionLampMat.color.setScalar(.46+lampGlow*.54);
+  for(const material of expansionGroundMaterials) material.emissiveIntensity=lampGlow*.8;
 }
 const unlitBulb=new THREE.Color(0xb3a58b),litBulb=new THREE.Color(0xffdf9b);
 const lampBulbMat=new THREE.MeshBasicMaterial({color:unlitBulb});
@@ -204,9 +212,13 @@ scene.add(bulbs);
 let nextTrafficAdjust=0;
 function updateTrafficDensity(dt,focus){
   if (inShop || (nextTrafficAdjust-=dt)>0) return;
-  const target=town.night ? 17 : 26;
-  if (town.cars.length===target) return;
-  nextTrafficAdjust=.7;
+  const district=districtAt(focus.x,focus.z)?.id;
+  const target=(district==='moor' ? 13 : 26)-(town.night ? 5 : 0);
+  nextTrafficAdjust=.45;
+  town.relocatePedestrian(focus);
+  const far=vehicles.find(e=>e.ai && distanceTo(e,focus)>128);
+  if(far) destroyEntity(far);
+  if(town.cars.length===target) return;
   if (town.cars.length>target){
     const distant=vehicles.find(e=>e.ai && distanceTo(e,focus)>47);
     if (distant) destroyEntity(distant);
@@ -217,13 +229,14 @@ function updateTrafficDensity(dt,focus){
 }
 function currentTrialInfo(){
   if(!trial) return null;
-  if(!trial.started) return {target:RECOVERY_BAY,title:trial.course.name,detail:'Stop at Fleet Depot to start.',
-    action:'Start trial',enabled:stationaryAt(RECOVERY_BAY,8)};
+  if(!trial.started) return {target:trialStart(),title:trial.course.name,detail:trial.course.start ? 'Stop at the start marker.' : 'Stop at Fleet Depot to start.',
+    action:'Start trial',enabled:stationaryAt(trialStart(),8)};
   return {target:stopAt(trial.course.gates[trial.index]),title:trial.course.name,
     detail:`Checkpoint ${trial.index+1}/${trial.course.gates.length} · ${trial.time.toFixed(1)}s`};
 }
+function trialStart(){ return trial.course.start ? stopAt(trial.course.start) : RECOVERY_BAY; }
 function handleTrial(){
   if (!trial) return false;
-  if(!trial.started && stationaryAt(RECOVERY_BAY,8)) trial.started=true;
+  if(!trial.started && stationaryAt(trialStart(),8)) trial.started=true;
   return true;
 }

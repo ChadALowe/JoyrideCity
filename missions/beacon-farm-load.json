@@ -1,0 +1,40 @@
+{
+  "id": "beacon-farm-load",
+  "title": "Farm Lane Supplies",
+  "offer": {
+    "at": "quarry",
+    "after": "chapter",
+    "text": "Take the tools to the farm at the far end of Beacon Moor.",
+    "button": "Take the run",
+    "requires": {
+      "mission": "quarry-supply"
+    },
+    "hint": "Visit the Beacon Quarry workshop."
+  },
+  "start": "run",
+  "locations": {
+    "pickup": [
+      155,
+      169.5
+    ],
+    "drop": [
+      163,
+      217.5
+    ]
+  },
+  "steps": {
+    "run": {
+      "type": "haul",
+      "title": "Farm Lane Supplies",
+      "route": "beacon-farm-load-route",
+      "spawn": "pickup",
+      "pickup": "pickup",
+      "drop": "drop",
+      "pay": 123,
+      "pickupButton": "Load cargo",
+      "dropButton": "Unload cargo",
+      "onPickup": "CARGO SECURED"
+    }
+  },
+  "repeatable": true
+}

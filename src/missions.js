@@ -25,7 +25,7 @@ function loadMissionState(saved,legacy,job,recovery){
   }
   const mission=missionById.get(incoming?.id);
   const step=Object.hasOwn(mission?.steps??{},incoming?.step) ? mission.steps[incoming.step] : null;
-  const matchesAdapter=step && (step.type==='ride' ? job?.id===step.route :
+  const matchesAdapter=step && (['ride','haul'].includes(step.type) ? job?.id===step.route :
     step.type==='recover' ? recovery?.phase && recovery.event===step.call : !job && !recovery?.phase);
   const active=matchesAdapter && !Object.hasOwn(completed,mission.id) ?
     {id:mission.id,step:incoming.step,choices:cleanChoices(mission,incoming.choices),
@@ -41,10 +41,15 @@ function currentMission(){
 }
 function missionBetweenJobs(){ return ['choice','talk','drive'].includes(currentMission()?.step.type); }
 function missionKeepsEvening(){ return currentMission()?.mission.time==='evening'; }
+function missionCompleted(id){ return Object.hasOwn(missionProgress().completed,id); }
+function missionOfferText(offer){
+  const intro=offer.introduction;
+  return intro?.lines[missionProgress().completed[intro.mission]?.[intro.choice]] ?? offer.text;
+}
 function missionAvailable(mission){
   if(missionProgress().active || Object.hasOwn(missionProgress().completed,mission.id)) return false;
   const requires=mission.offer.requires;
-  if(requires && missionProgress().completed[requires.mission]?.[requires.choice]!==requires.option) return false;
+  if(requires && (!missionCompleted(requires.mission) || requires.choice && missionProgress().completed[requires.mission][requires.choice]!==requires.option)) return false;
   const chapter=chapterStep();
   return chapter==='complete' || mission.offer.after===chapter || !mission.offer.after;
 }
@@ -61,7 +66,7 @@ function addMissionDispatch(){
     const offer=mission.offer;
     if(offer.at==='dispatch'){
       const step=mission.steps[mission.start];
-      const detail=offer.text ?? (step.type==='ride' ? `${streetAt(...mission.locations[step.drop])} · £${step.pay??0}` : '');
+      const detail=missionOfferText(offer) ?? (step.type==='ride' ? `${streetAt(...mission.locations[step.drop])} · £${step.pay??0}` : '');
       careerButton(careerRow(mission.title,detail),offer.button,()=>startMission(mission),missionOfferBlocked());
     } else {
       const point=missionContactPoint(offer.at);
@@ -78,7 +83,7 @@ function addMissionsAtContact(contact){
   for(const mission of MISSION_CONTENT){
     const offer=mission.offer;
     if(offer.at===contact.id && missionAvailable(mission)){
-      careerButton(careerRow(mission.title,offer.text),offer.button,()=>startMission(mission),missionOfferBlocked());
+      careerButton(careerRow(mission.title,missionOfferText(offer)),offer.button,()=>startMission(mission),missionOfferBlocked());
     }
   }
   const ctx=currentMission();
@@ -147,7 +152,7 @@ function missionCabPark(mission,step){
     {x:base.x+(horizontal?0:4.7),z:base.z+(horizontal?-4.7:0),hd};
 }
 function activateMissionStep({mission,step}){
-  if(step.type==='ride'){
+  if(['ride','haul'].includes(step.type)){
     const route=missionRoutes.find(r=>r.id===step.route);
     if(step.spawn==='depot'){
       wardrobe.career.job={id:route.id,stage:'collect',checkpoint:null};

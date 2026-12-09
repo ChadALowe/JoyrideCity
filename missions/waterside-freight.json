@@ -1,0 +1,40 @@
+{
+  "id": "waterside-freight",
+  "title": "Waterfront Freight",
+  "offer": {
+    "at": "docks",
+    "after": "chapter",
+    "text": "Bring the lock fittings over from the waterfront to the dock store.",
+    "button": "Take the run",
+    "requires": {
+      "mission": "dock-opening"
+    },
+    "hint": "Visit the East Docks dispatch office."
+  },
+  "start": "run",
+  "locations": {
+    "pickup": [
+      159,
+      82.3
+    ],
+    "drop": [
+      211,
+      19.5
+    ]
+  },
+  "steps": {
+    "run": {
+      "type": "haul",
+      "title": "Waterfront Freight",
+      "route": "waterside-freight-route",
+      "spawn": "pickup",
+      "pickup": "pickup",
+      "drop": "drop",
+      "pay": 99,
+      "pickupButton": "Load cargo",
+      "dropButton": "Unload cargo",
+      "onPickup": "CARGO SECURED"
+    }
+  },
+  "repeatable": true
+}

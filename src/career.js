@@ -9,7 +9,7 @@ function loadCareer(saved,recovery){
   const validJob = CAREER_ROUTES.some(route=>route.id===job?.id) && ['collect','pickup','drop'].includes(job?.stage);
   const stop = job?.checkpoint;
   const checkpoint = stop && [stop.x,stop.z,stop.hd].every(Number.isFinite) &&
-    Math.abs(stop.x)<HALF && Math.abs(stop.z)<HALF ? {x:stop.x,z:stop.z,hd:stop.hd} : null;
+    inWorld(stop.x,stop.z) ? {x:stop.x,z:stop.z,hd:stop.hd} : null;
   return { deliveries:count('deliveries'), fares:count('fares'), cars,
     selected:Object.hasOwn(cars,saved?.selected) ? saved.selected : 'pickup',
     job:validJob ? {id:job.id,stage:job.stage,checkpoint} : null,
@@ -150,7 +150,7 @@ function careerJobAction(){
     job.stage='drop'; saveWardrobe(); updateCareerCargo(route,job);
     toast(route.onPickup ?? (route.kind==='taxi' ? 'PASSENGER ON BOARD' : 'PARTS LOADED'));
   } else {
-    const rewarded=claimMissionAdapter('ride',route.id);
+    const rewarded=claimMissionAdapter(route.missionType,route.id);
     if (rewarded){
       wardrobe.credits += route.pay;
       wardrobe.career[route.kind==='taxi' ? 'fares' : 'deliveries']++;
@@ -158,14 +158,14 @@ function careerJobAction(){
     if (route.contact && !wardrobe.career.locals.includes(route.id)) wardrobe.career.locals.push(route.id);
     wardrobe.career.job=null; clearCareerCargo();
     toast((route.onComplete ?? 'JOB COMPLETE')+(rewarded ? ` · +£${route.pay}` : ''));
-    completeMissionAdapter('ride',route.id);
+    completeMissionAdapter(route.missionType,route.id);
     saveWardrobe();
   }
 }
 function cancelCareerJob(){
   const route=currentCareerRoute();
   wardrobe.career.job=null; clearCareerCargo();
-  cancelMissionAdapter('ride',route?.id); saveWardrobe(); toast('JOB CANCELLED');
+  cancelMissionAdapter(route?.missionType,route?.id); saveWardrobe(); toast('JOB CANCELLED');
 }
 function careerJobInfo(focus){
   const job=wardrobe.career.job, route=currentCareerRoute();
@@ -224,19 +224,21 @@ function jobBlocksSwap(show=true){
   if (blocked && show) toast('FINISH OR CANCEL THE JOB FIRST');
   return blocked;
 }
-// Route along the existing street grid and the depot access road.
+// Use the same road segments that paint the map and feed traffic.
 const navNodes=[], navEdges=[];
 {
-  const rows=[...ZS,0].sort((a,b)=>a-b);
-  for(const z of rows) for(const x of XS) navNodes.push({x,z});
-  function edge(a,b){ navEdges.push({a,b,length:distanceTo(navNodes[a],navNodes[b])}); }
-  for(let j=0;j<rows.length;j++) for(let i=0;i<XS.length;i++){
-    const n=j*XS.length+i;
-    if(j) edge(n-XS.length,n);
-    if(i && rows[j]!==0) edge(n-1,n);
+  const split=roadEdges.flatMap(road=>road.x0===depotRoad.x1 && road.x1===road.x0 && road.z0<0 && road.z1>0
+    ? [{...road,z1:0},{...road,z0:0}] : [road]);
+  const ids=new Map();
+  function node(x,z){
+    const key=`${x},${z}`;
+    if(!ids.has(key)){ids.set(key,navNodes.length);navNodes.push({x,z});}
+    return ids.get(key);
   }
-  navNodes.push(RECOVERY_BAY);
-  edge(rows.indexOf(0)*XS.length,navNodes.length-1);
+  for(const road of [...split,depotRoad]){
+    const a=node(road.x0,road.z0),b=node(road.x1,road.z1);
+    navEdges.push({a,b,length:distanceTo(navNodes[a],navNodes[b])});
+  }
 }
 function roadSnap(point){
   let best=null;
@@ -321,6 +323,7 @@ function cancelExtraJob(){ if(!cancelMissionWorld() && !cancelCrewContract() && 
 function mapExtraPlaces(mark){
   if(streetEvent) mark(streetEvent.event,'Incident','job');
   for(const venue of VENUES)
-    if(venue.house) mark(venueDoor(venue),venue.name,venue.id==='safehouse'?'home':'shop');
+    if(venue.house) mark(venueDoor(venue),venue.name,isSafehouse(venue)?'home':'shop');
+  if(Lo.marketClothes) mark(clothingDoor(Lo.marketClothes),'Crown Threads','shop');
   addCrewMapPins(mark);
 }

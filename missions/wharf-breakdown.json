@@ -1,0 +1,33 @@
+{
+  "id": "wharf-breakdown",
+  "title": "Wharf Breakdown",
+  "offer": {
+    "at": "docks",
+    "after": "chapter",
+    "text": "A hatchback has died by the cargo sheds. Recover it to Fleet Depot.",
+    "button": "Accept recovery",
+    "requires": {
+      "mission": "dock-opening"
+    },
+    "hint": "Visit the East Docks dispatch office."
+  },
+  "start": "recover",
+  "locations": {
+    "breakdown": [
+      190.6,
+      57
+    ]
+  },
+  "steps": {
+    "recover": {
+      "type": "recover",
+      "call": "wharf-breakdown-call",
+      "at": "breakdown",
+      "car": "hatch",
+      "heading": 0,
+      "variant": 2,
+      "pay": 120
+    }
+  },
+  "repeatable": true
+}

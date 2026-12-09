@@ -1,0 +1,46 @@
+{
+  "id": "beacon-last-fare",
+  "title": "5. Last Light at Beacon",
+  "offer": {
+    "at": "market-rank",
+    "after": "chapter",
+    "text": "Nina: Isha’s up at the reservoir after shift. Collect her and drop her at Crown Market.",
+    "button": "Take the fare",
+    "requires": {
+      "mission": "quarry-supply"
+    },
+    "hint": "Talk to Nina at Crown Taxi Rank."
+  },
+  "start": "run",
+  "locations": {
+    "pickup": [
+      229.5,
+      196
+    ],
+    "drop": [
+      72,
+      130.4
+    ]
+  },
+  "steps": {
+    "run": {
+      "type": "ride",
+      "title": "5. Last Light at Beacon",
+      "route": "beacon-last-fare-route",
+      "spawn": "pickup",
+      "pickup": "pickup",
+      "drop": "drop",
+      "pay": 160,
+      "next": "check-in"
+    },
+    "check-in": {
+      "type": "talk",
+      "at": "market-rank",
+      "title": "Check in",
+      "speaker": "Nina · Two offers",
+      "text": "Ellis has a freight contract. I can put you on the rank. Decide which one you want at Dispatch.",
+      "button": "Finish the job"
+    }
+  },
+  "time": "evening"
+}

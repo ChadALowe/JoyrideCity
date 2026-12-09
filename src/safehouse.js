@@ -8,12 +8,12 @@ function loadSafehouse(saved){
     room-=stash[good.id];
   }
   const clock=saved?.checkpoint?.clock;
-  const checkpoint=Number.isFinite(clock) && clock>=0 && clock<1 ? {clock} : null;
+  const checkpoint=Number.isFinite(clock) && clock>=0 && clock<1 ? {clock,venue:saved.checkpoint.venue==='market-flat' ? 'market-flat' : 'safehouse'} : null;
   return {stash,checkpoint};
 }
 const safehouseData=()=>wardrobe.career.safehouse;
-function safehouseVenue(){ return VENUES.find(v=>v.id==='safehouse'); }
-function atSafehouse(){ return venueInside?.id==='safehouse'; }
+function isSafehouse(venue){ return venue?.id==='safehouse' || venue?.kind==='safehouse'; }
+function atSafehouse(){ return isSafehouse(venueInside); }
 function stashCount(){ return Object.values(safehouseData().stash).reduce((total,count)=>total+count,0); }
 function safehouseStashLimits(id){
   const stash=safehouseData().stash,cargo=streetMarket().cargo;
@@ -36,7 +36,7 @@ function transferStash(id,direction,count){
 function saveAtSafehouse(){
   if(!atSafehouse() || trial) return;
   const data=safehouseData(), old=data.checkpoint;
-  data.checkpoint={clock:dayClock};
+  data.checkpoint={clock:dayClock,venue:venueInside.id};
   if(!saveWardrobe()){
     data.checkpoint=old; toast('SAVE UNAVAILABLE'); return;
   }
@@ -51,7 +51,7 @@ function restAtSafehouse(){
   showSafehouse();
 }
 function showSafehouse(updated=null){
-  if(!atSafehouse() || !careerModal('Toll End Safehouse','safehouse')) return;
+  if(!atSafehouse() || !careerModal(venueInside.name,'safehouse')) return;
   const menu=careerRow('Home',wardrobe.career.job || wardrobe.recovery.phase || currentDeliveryVehicle()
     ? 'Saving keeps your job checkpoint. It takes priority when you reload.'
     : 'Save here to return to this room on your next visit.');
@@ -91,7 +91,7 @@ function showSafehouseWardrobe(){
   careerButton(row,'Back to room',()=>showSafehouse());
 }
 function restoreSafehouseCheckpoint(){
-  const checkpoint=safehouseData().checkpoint, venue=safehouseVenue();
+  const checkpoint=safehouseData().checkpoint, venue=VENUES.find(v=>v.id===checkpoint?.venue && (!v.unlock || missionCompleted(v.unlock)));
   if(!checkpoint || !venue?.house || wardrobe.recovery.phase || wardrobe.career.job) return false;
   if(!missionKeepsEvening()) dayClock=checkpoint.clock;
   const door=venueDoor(venue);

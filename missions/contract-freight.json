@@ -1,0 +1,42 @@
+{
+  "id": "contract-freight",
+  "title": "Quarry Freight Contract",
+  "offer": {
+    "at": "docks",
+    "after": "chapter",
+    "text": "Collect bearings from the freight yard for Beacon Works.",
+    "button": "Take the run",
+    "requires": {
+      "mission": "city-contract",
+      "choice": "contract",
+      "option": "freight"
+    },
+    "hint": "Visit the East Docks dispatch office."
+  },
+  "start": "run",
+  "locations": {
+    "pickup": [
+      161,
+      28.4
+    ],
+    "drop": [
+      154,
+      169.5
+    ]
+  },
+  "steps": {
+    "run": {
+      "type": "haul",
+      "title": "Quarry Freight Contract",
+      "route": "contract-freight-route",
+      "spawn": "pickup",
+      "pickup": "pickup",
+      "drop": "drop",
+      "pay": 155,
+      "pickupButton": "Load cargo",
+      "dropButton": "Unload cargo",
+      "onPickup": "CARGO SECURED"
+    }
+  },
+  "repeatable": true
+}

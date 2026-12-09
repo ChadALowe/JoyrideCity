@@ -41,7 +41,7 @@ function restoreRecovery(saved){
   const phase = ['garage','pickup','loaded'].includes(saved?.phase) ? saved.phase : null;
   const stop = saved?.checkpoint;
   const checkpoint = phase==='loaded' && stop && [stop.x,stop.z,stop.hd].every(Number.isFinite) &&
-    Math.abs(stop.x)<HALF-1 && Math.abs(stop.z)<HALF-1 ? {x:stop.x,z:stop.z,hd:stop.hd} : null;
+    inWorld(stop.x,stop.z,1) ? {x:stop.x,z:stop.z,hd:stop.hd} : null;
   return {completed, phase, checkpoint, event:phase && (saved?.event==='breakdown' || missionRecoveryCalls.has(saved?.event)) ? saved.event : null};
 }
 

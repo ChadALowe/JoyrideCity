@@ -1,0 +1,33 @@
+{
+  "id": "beacon-recovery",
+  "title": "Beacon Breakdown",
+  "offer": {
+    "at": "quarry",
+    "after": "chapter",
+    "text": "Recover a pickup stranded above the reservoir.",
+    "button": "Accept recovery",
+    "requires": {
+      "mission": "quarry-supply"
+    },
+    "hint": "Visit the Beacon Quarry workshop."
+  },
+  "start": "recover",
+  "locations": {
+    "breakdown": [
+      229.7,
+      194
+    ]
+  },
+  "steps": {
+    "recover": {
+      "type": "recover",
+      "call": "beacon-recovery-call",
+      "at": "breakdown",
+      "car": "pickup",
+      "heading": 0,
+      "variant": 2,
+      "pay": 155
+    }
+  },
+  "repeatable": true
+}

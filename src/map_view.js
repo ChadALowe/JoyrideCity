@@ -10,7 +10,7 @@ const MAP_KEY={
 };
 function loadMapWaypoint(point){
   return Number.isFinite(point?.x) && Number.isFinite(point?.z) &&
-    Math.abs(point.x)<=HALF-2 && Math.abs(point.z)<=HALF-2 ? {x:point.x,z:point.z} : null;
+    inWorld(point.x,point.z,2) ? {x:point.x,z:point.z} : null;
 }
 function mapWaypoint(){ return wardrobe.career.waypoint; }
 function setMapWaypoint(point){
@@ -45,9 +45,9 @@ function mapLegend(){
 }
 function mapPixelsPerUnit(){ return mapCanvas.width*mapZoom/SIZE; }
 function clampMapCenter(){
-  const limit=HALF*(1-1/mapZoom);
-  mapCenter.x=THREE.MathUtils.clamp(mapCenter.x,-limit,limit);
-  mapCenter.z=THREE.MathUtils.clamp(mapCenter.z,-limit,limit);
+  const limit=(SIZE/2)*(1-1/mapZoom);
+  mapCenter.x=THREE.MathUtils.clamp(mapCenter.x,WORLD_CENTER-limit,WORLD_CENTER+limit);
+  mapCenter.z=THREE.MathUtils.clamp(mapCenter.z,WORLD_CENTER-limit,WORLD_CENTER+limit);
 }
 function centerMap(point){
   mapCenter={x:point.x,z:point.z};
@@ -55,7 +55,7 @@ function centerMap(point){
 }
 function toggleCareerMap(point){
   if(careerView==='map'){ closeCareerPanel();return; }
-  if(inShop || !careerModal('Tipton Map','map')) return;
+  if(inShop || !careerModal('City Map','map')) return;
   mapPreview=loadMapWaypoint(point);
   mapRoute=null;
   mapPointers.clear();mapGesture=false;
@@ -93,8 +93,8 @@ function zoomMap(next,x=mapCanvas.width/2,y=mapCanvas.height/2){
 }
 function pinMapPoint(x,y){
   const point=mapPoint(x,y);
-  point.x=THREE.MathUtils.clamp(Math.round(point.x*2)/2,-HALF+2,HALF-2);
-  point.z=THREE.MathUtils.clamp(Math.round(point.z*2)/2,-HALF+2,HALF-2);
+  point.x=THREE.MathUtils.clamp(Math.round(point.x*2)/2,WORLD_MIN+2,WORLD_MAX-2);
+  point.z=THREE.MathUtils.clamp(Math.round(point.z*2)/2,WORLD_MIN+2,WORLD_MAX-2);
   setMapWaypoint(point);
 }
 function pointerOnMap(event){
@@ -171,13 +171,23 @@ function buildMapBase(){
   const layer=document.createElement('canvas');
   layer.width=layer.height=mapCanvas.width;
   const ctx=layer.getContext('2d'), px=layer.width/SIZE;
-  const X=x=>(x+HALF)*px;
+  const X=x=>(x-WORLD_MIN)*px;
   ctx.fillStyle='#253e3b';ctx.fillRect(0,0,layer.width,layer.height);
+  for(const district of CITY_LAYOUT.districts){
+    const [x0,z0,x1,z1]=district.bounds;
+    ctx.fillStyle=district.mapColor;
+    ctx.fillRect(X(x0),X(z0),(x1-x0)*px,(z1-z0)*px);
+  }
   ctx.fillStyle='#376481';ctx.fillRect(X(-30),X(CANAL.z0),80*px,(CANAL.z1-CANAL.z0)*px);
-  ctx.fillStyle='#6f7778';
-  for(const x of XS) ctx.fillRect(X(x-4),X(ZS[0]),8*px,(ZS.at(-1)-ZS[0])*px);
-  for(const z of ZS) ctx.fillRect(X(XS[0]),X(z-4),(XS.at(-1)-XS[0])*px,8*px);
-  ctx.fillRect(X(-114),X(-4),84*px,8*px);
+  const canal=CITY_LAYOUT.canalExtension;
+  ctx.fillRect(X(canal.x0),X(canal.z0),(canal.x1-canal.x0)*px,(canal.z1-canal.z0)*px);
+  for(const lot of districtLots) if(lot.kind==='basin') ctx.fillRect(X(lot.x-lot.w/2),X(lot.z-lot.d/2),lot.w*px,lot.d*px);
+  ctx.strokeStyle='#879087';ctx.lineWidth=7*px;ctx.lineCap='square';
+  ctx.beginPath();
+  for(const road of navigationRoads){
+    ctx.moveTo(X(road.x0),X(road.z0));ctx.lineTo(X(road.x1),X(road.z1));
+  }
+  ctx.stroke();
   return layer;
 }
 function drawCareerMap(){
@@ -188,7 +198,7 @@ function drawCareerMap(){
   const labels=[], fontSize=Math.max(12,9*scale);
   mapBase??=buildMapBase();
   ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(mapBase,X(-HALF),Z(-HALF),SIZE*px,SIZE*px);
+  ctx.drawImage(mapBase,X(WORLD_MIN),Z(WORLD_MIN),SIZE*px,SIZE*px);
   ctx.font=`${fontSize}px monospace`;
   ctx.textAlign='left';ctx.textBaseline='top';
   function mark(point,label,group){
@@ -203,6 +213,7 @@ function drawCareerMap(){
       else {ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();}
       ctx.fill();
     }
+    if(mapZoom<1.45 && ['crew','shop','home','depot'].includes(group)) return;
     const width=ctx.measureText(label).width, gap=5*scale;
     const left=x+gap+width<=w ? x+gap : Math.max(0,x-gap-width);
     for(const offset of [0,-1,1]){
@@ -221,12 +232,17 @@ function drawCareerMap(){
     for(const step of mapRoute) ctx.lineTo(X(step.x),Z(step.z));
     ctx.stroke();
   }
+  ctx.fillStyle='#ede7d0';
+  for(const district of [{name:'Tipton',label:[15,-72]},...CITY_LAYOUT.districts]){
+    const [x,z]=district.label;
+    ctx.fillText(district.name,X(x)-ctx.measureText(district.name).width/2,Z(z));
+  }
   mark(player,'You','player');
   if(careerWaypoint) mark(careerWaypoint,'Objective','job');
   if(mapPreview) mark(mapPreview,'Destination','job');
   if(pin) mark(pin,'Waypoint','pin');
   mark(RECOVERY_BAY,'Fleet Depot','depot');
-  mark(clothingDoor(),'Threads','shop');
+  if(mapZoom>1.35) mark(clothingDoor(),'Threads','shop');
   mapExtraPlaces(mark);
   if(document.activeElement===mapCanvas && mapCanvas.matches(':focus-visible')){
     ctx.fillStyle='#fff0c5';
