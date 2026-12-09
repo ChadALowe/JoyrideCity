@@ -148,6 +148,12 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
 #jobDirection span:first-child{display:inline-block;font: bold 17px monospace}
 @media(max-width:760px){#recoveryHud{width:min(285px,calc(100vw - 240px));font-size:7px;bottom:calc(10px + env(safe-area-inset-bottom))}#jobTitle{font-size:8px}#recoveryJob{padding:6px}}
 </style>
+<style>
+#policeHud{position:fixed;top:calc(49px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:7;background:#222e43;border:2px solid #90a7d7;padding:7px;font-size:8px;color:#e2eaff;display:flex;gap:7px;align-items:center}
+#policeHud[hidden],#policeSettle[hidden]{display:none}
+#policeSettle{font:inherit;color:#fff;background:#394d73;border:1px solid #b2c6ee;padding:5px;cursor:pointer}
+</style>
+<div id="policeHud" hidden><span id="policeStatus" aria-live="polite"></span><button id="policeSettle" hidden>Pull over · X</button></div>
 <div id="recoveryHud" hidden>
   <div id="recoveryJob" hidden>
     <div id="jobTitle" aria-live="polite"></div>

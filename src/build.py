@@ -19,7 +19,7 @@ def rnd(value):
 
 
 game = (src / 'game.part').read_text(encoding='utf-8')
-for token, filename in [('__PHYSICS__', 'physics.js'), ('__TOWN__', 'town.js'), ('__WARDROBE__', 'wardrobe.js'), ('__RECOVERY__', 'recovery.js'), ('__CAREER__', 'career.js'), ('__CAREER_CATALOG__', 'career_catalog.js')]:
+for token, filename in [('__PHYSICS__', 'physics.js'), ('__TOWN__', 'town.js'), ('__WARDROBE__', 'wardrobe.js'), ('__RECOVERY__', 'recovery.js'), ('__CAREER__', 'career.js'), ('__CAREER_CATALOG__', 'career_catalog.js'), ('__CITY_RESPONSE__', 'city_response.js')]:
     module = (src / filename).read_text(encoding='utf-8')
     game = game.replace(token, re.sub(r'^export ', '', module, flags=re.M))
 

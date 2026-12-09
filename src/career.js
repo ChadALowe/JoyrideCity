@@ -13,6 +13,7 @@ function loadCareer(saved){
   return { deliveries:count('deliveries'), fares:count('fares'), cars,
     selected:Object.hasOwn(cars,saved?.selected) ? saved.selected : 'pickup',
     job:validJob ? {id:job.id,stage:job.stage,checkpoint} : null,
+    event:['breakdown','blocked','spill'].includes(saved?.event) && !validJob ? saved.event : null,
     best: saved?.best && typeof saved.best==='object' ? saved.best : {} };
 }
 function fleetIndex(id,variant=0){ return FLEET.findIndex(spec=>spec.id===id)*4+variant; }
@@ -246,9 +247,9 @@ function drawCareerMap(){
 let careerWaypoint=null;
 
 // Extension hooks for district activities.
-function appendExtraDispatch(){}
-function handleExtraJob(){ return false; }
-function extraJobActive(){ return false; }
-function extraJobInfo(){ return null; }
-function cancelExtraJob(){}
-function mapExtraPlaces(){}
+function appendExtraDispatch(){ appendStreetDispatch(); }
+function handleExtraJob(){ return finishEventJob(); }
+function extraJobActive(){ return !!eventJob(); }
+function extraJobInfo(){ return eventJobInfo(); }
+function cancelExtraJob(){ cancelEventJob(); }
+function mapExtraPlaces(mark){ if(streetEvent) mark(streetEvent.event,'Incident','#ffc770'); }

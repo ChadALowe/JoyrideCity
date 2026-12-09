@@ -566,6 +566,10 @@ function onCrash(e, ev){
   const other = ev.body; if (other.isGround) return;
   const ct = ev.contact, imp = Math.abs(ct.getImpactVelocityAlongNormal());
   if (imp < 3.0) return;
+  if (imp>=8){
+    town.reactToImpact(e.car.chassis.position);
+    if (e===active && imp>=11) reportCityIncident(e.car.chassis.position,'collision');
+  }
   const now = performance.now(); if (now - (e.lastCrash || 0) < 140) return; e.lastCrash = now;
   const r = ct.bi === e.car.chassis ? ct.ri : ct.rj, c = e.car.chassis.position;
   _wp.set(c.x + r.x, Math.max(0.2, c.y + r.y), c.z + r.z);
@@ -577,7 +581,7 @@ function onCrash(e, ev){
   if (e === active){ shake = Math.min(1, shake + imp/16); crashSound(imp); if (before < 1 && e.damage >= 1) toast('WRECKED!'); else if (imp > 9) toast('CRASH!'); }
   else if (imp > 6) crashSound(imp*0.6);
   const oe = other.entity;
-  if (oe && oe.static && !oe.recoveryTarget && imp > 3.2 && !crashQ.includes(oe)) crashQ.push({ e:oe, imp, vx:(oe.x - c.x), vz:(oe.z - c.z) });
+  if (oe && oe.static && !oe.recoveryTarget && !oe.policeDuty && imp > 3.2 && !crashQ.includes(oe)) crashQ.push({ e:oe, imp, vx:(oe.x - c.x), vz:(oe.z - c.z) });
 }
 function flushCrashQ(){
   while (crashQ.length){
@@ -792,6 +796,8 @@ function selectVehicle(i,personalId=null,restoring=false){
   setMode(false); labelCar(); markSel();
 }
 function enterVehicle(e){
+  const ordinaryStreetCar=e.static && !e.fleetParking && !e.recoveryTarget && !e.policeDuty;
+  if (ordinaryStreetCar) reportCityIncident(vehPos(e),'theft');
   if (e.static){ const d = e.damage || 0; e = toDynamic(e, null, d); }
   active = e; player = e.car; curIdx = e.idx;
   phys.world.removeBody(walker.body);
@@ -809,7 +815,7 @@ function exitVehicle(){
 function findTarget(){
   const p = walker.body.position; let best = null, bd = 1.5;
   for (const e of vehicles){
-    if (e.recoveryTarget) continue;
+    if (e.recoveryTarget || e.policeDuty) continue;
     const q = vehPos(e), dx = p.x - q.x, dz = p.z - q.z; if (dx*dx + dz*dz > 150) continue;
     const yw = vehYaw(e), s = Math.sin(yw), cs = Math.cos(yw), hi = hullInfo(e.spec);
     const lx = dx*cs - dz*s, lz = dx*s + dz*cs - hi.cy;
@@ -956,7 +962,7 @@ function addParked(i, x, z, hd){
 function buildDepot(){
   for (let i=0;i<fleetCount;i++){
     const col = i % depotColumns, row = Math.floor(i/depotColumns);
-    addParked(i, DEPOT.x0 + (col+0.5)*bayWidth, DEPOT.z0 + (row+0.5)*bayDepth, 0);
+    addParked(i, DEPOT.x0 + (col+0.5)*bayWidth, DEPOT.z0 + (row+0.5)*bayDepth, 0).fleetParking=true;
   }
 }
 let prng = 99; const rr = () => { prng = (prng*1664525 + 1013904223) >>> 0; return prng/4294967296; };
@@ -1035,6 +1041,7 @@ addEventListener('keydown', e=>{
   if (shopPanelOpen) return;
   if (careerView && !['KeyB','KeyJ','KeyG'].includes(e.code)) return;
   if (e.code==='KeyP') cycleRes(); if (e.code==='KeyR') resetToRoad(); if (e.code==='KeyO') toggleOutline(); if (e.code==='KeyM') toggleSound();
+  if (e.code==='KeyX' && !careerView){ settlePolice(); return; }
   if (e.code==='KeyB') { toggleCareerMap(); return; }
   if (e.code==='KeyJ') { handleJobs(); return; }
   if (careerView){ if (e.code==='KeyG') closeCareerPanel(); return; }
@@ -1216,6 +1223,7 @@ function frame(){
     extList.length = 0;
     for (const e of vehicles){ if (!e.car) continue; const c = e.car.chassis, yw = vehYaw(e); extList.push({ x:c.position.x, z:c.position.z, hd:yw, L:e.spec.L, W:e.spec.W, v:c.velocity.x*Math.sin(yw) + c.velocity.z*Math.cos(yw) }); }
     if (onFoot) extList.push({ x:walker.body.position.x, z:walker.body.position.z, hd:0, L:0.7, W:0.7, v:0 });
+    eventTrafficObstacle(extList);
     town.update(dt, extList); syncAI(); syncPeds(); updateLights();
     for (const ev of town.events){ toast('OOPS!'); shake = Math.min(1, shake + 0.35); crashSound(6); spawnSparks(new THREE.Vector3(ev.x, 0.6, ev.z), 5, 3); }
   }
@@ -1282,6 +1290,8 @@ function frame(){
   else { if (st.air > 0.6) toast(`AIR ${st.air.toFixed(1)}s!`); st.air = 0; }
   const dep = yardDist(focus.x, focus.z) < 0.5;
   if (dep && !st.depot) toast('FLEET DEPOT'); st.depot = dep;
+  updatePolice(focus,dt);
+  updateStreetEvents(dt,focus);
   updateRecoveryHud(focus,performance.now());
   if (careerView==='map') drawCareerMap();
   const sn = inShop?'THREADS CLOTHING':streetAt(focus.x, focus.z); if (sn !== st.street){ st.street = sn; streetEl.textContent = sn.toUpperCase(); }
@@ -1301,6 +1311,7 @@ function frame(){
 
 __RECOVERY__
 __CAREER__
+__CITY_RESPONSE__
 
 // ---------- load the Blender fleet, then start ----------
 const bytes = Uint8Array.from(atob(GLB_B64), c=>c.charCodeAt(0));

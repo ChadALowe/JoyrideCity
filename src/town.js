@@ -183,6 +183,14 @@ export function makeTown(specs, nCars = 28, nPeds = 46, seed = 5) {
       p.t += dt; p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y > 0) { p.x += p.vx * dt; p.z += p.vz * dt; } else { p.vx *= 0.9; p.vz *= 0.9; p.vy = 0; }
       if (p.t > 6) newPed(p); return;
     }
+    if (p.recoil>0){
+      p.recoil-=dt;
+      p.u=Math.max(0,Math.min(p.len-.01,p.u+p.retreat*dt*2.8));
+      const f=p.u/Math.max(.01,p.len);
+      p.x=p.a[0]+(p.b[0]-p.a[0])*f; p.z=p.a[1]+(p.b[1]-p.a[1])*f;
+      p.phase+=dt*6;
+      return;
+    }
     if (p.state === 'wait') {
       p.wait += dt; if (crossOK(p)) { p.state = 'walk'; p.onRoad = true; } else if (p.wait > 16) { chooseEdgeNoCross(p); } return;
     }
@@ -195,6 +203,13 @@ export function makeTown(specs, nCars = 28, nPeds = 46, seed = 5) {
   }
   function chooseEdgeNoCross(p) { const ws = pedNbrs(p.i, p.j, p.cx, p.cz).filter(o => o.type === 'walk'); if (!ws.length) { p.wait = 0; return; } p.edge = ws[0]; p.prev = null; const b = nodePos(...ws[0].to); p.b = b; p.len = Math.hypot(b[0] - p.a[0], b[1] - p.a[1]); p.state = 'walk'; p.u = 0; p.wait = 0; p.hd = Math.atan2(b[0] - p.a[0], b[1] - p.a[1]); }
 
+  T.reactToImpact = point => {
+    for (const p of T.peds){
+      if (p.state!=='walk' || Math.hypot(p.x-point.x,p.z-point.z)>7) continue;
+      p.retreat = (p.x-point.x)*(p.b[0]-p.a[0])+(p.z-point.z)*(p.b[1]-p.a[1])>0 ? 1 : -1;
+      p.recoil = .75;
+    }
+  };
   T.removeCar = c => { const k = T.cars.indexOf(c); if (k >= 0) T.cars.splice(k, 1); };
   T.update = function (dt, ext) {
     dt = Math.min(dt, 0.1); T.t += dt; T.ext = ext || []; T.events.length = 0;

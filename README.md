@@ -30,3 +30,7 @@ The same wallet pays for clothes at Threads and £25 repairs at the recovery bay
 ### Tipton Career
 
 Start with the pickup in **My Garage**. Press **J** or visit Mags at the Fleet Depot desk to begin the opening chapter. Complete recovery, the workshop parts run and the first taxi fare to unlock repeatable work. Press **B** for the route map and **G** for My Garage and Free Drive. Buy and repaint personal cars at Fleet Depot using your shared wallet.
+
+### Street activity
+
+A witnessed theft or serious collision can draw police attention. If the police lose sight of you, wait out the search. Stop close to the patrol and use **X** or **Pull over** to pay a fine. After the opening chapter, look in Dispatch for roadside incidents alongside the regular jobs.

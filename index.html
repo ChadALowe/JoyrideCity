@@ -148,6 +148,12 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
 #jobDirection span:first-child{display:inline-block;font: bold 17px monospace}
 @media(max-width:760px){#recoveryHud{width:min(285px,calc(100vw - 240px));font-size:7px;bottom:calc(10px + env(safe-area-inset-bottom))}#jobTitle{font-size:8px}#recoveryJob{padding:6px}}
 </style>
+<style>
+#policeHud{position:fixed;top:calc(49px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:7;background:#222e43;border:2px solid #90a7d7;padding:7px;font-size:8px;color:#e2eaff;display:flex;gap:7px;align-items:center}
+#policeHud[hidden],#policeSettle[hidden]{display:none}
+#policeSettle{font:inherit;color:#fff;background:#394d73;border:1px solid #b2c6ee;padding:5px;cursor:pointer}
+</style>
+<div id="policeHud" hidden><span id="policeStatus" aria-live="polite"></span><button id="policeSettle" hidden>Pull over · X</button></div>
 <div id="recoveryHud" hidden>
   <div id="recoveryJob" hidden>
     <div id="jobTitle" aria-live="polite"></div>
@@ -565,6 +571,14 @@ function makeTown(specs, nCars = 28, nPeds = 46, seed = 5) {
       p.t += dt; p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y > 0) { p.x += p.vx * dt; p.z += p.vz * dt; } else { p.vx *= 0.9; p.vz *= 0.9; p.vy = 0; }
       if (p.t > 6) newPed(p); return;
     }
+    if (p.recoil>0){
+      p.recoil-=dt;
+      p.u=Math.max(0,Math.min(p.len-.01,p.u+p.retreat*dt*2.8));
+      const f=p.u/Math.max(.01,p.len);
+      p.x=p.a[0]+(p.b[0]-p.a[0])*f; p.z=p.a[1]+(p.b[1]-p.a[1])*f;
+      p.phase+=dt*6;
+      return;
+    }
     if (p.state === 'wait') {
       p.wait += dt; if (crossOK(p)) { p.state = 'walk'; p.onRoad = true; } else if (p.wait > 16) { chooseEdgeNoCross(p); } return;
     }
@@ -577,6 +591,13 @@ function makeTown(specs, nCars = 28, nPeds = 46, seed = 5) {
   }
   function chooseEdgeNoCross(p) { const ws = pedNbrs(p.i, p.j, p.cx, p.cz).filter(o => o.type === 'walk'); if (!ws.length) { p.wait = 0; return; } p.edge = ws[0]; p.prev = null; const b = nodePos(...ws[0].to); p.b = b; p.len = Math.hypot(b[0] - p.a[0], b[1] - p.a[1]); p.state = 'walk'; p.u = 0; p.wait = 0; p.hd = Math.atan2(b[0] - p.a[0], b[1] - p.a[1]); }
 
+  T.reactToImpact = point => {
+    for (const p of T.peds){
+      if (p.state!=='walk' || Math.hypot(p.x-point.x,p.z-point.z)>7) continue;
+      p.retreat = (p.x-point.x)*(p.b[0]-p.a[0])+(p.z-point.z)*(p.b[1]-p.a[1])>0 ? 1 : -1;
+      p.recoil = .75;
+    }
+  };
   T.removeCar = c => { const k = T.cars.indexOf(c); if (k >= 0) T.cars.splice(k, 1); };
   T.update = function (dt, ext) {
     dt = Math.min(dt, 0.1); T.t += dt; T.ext = ext || []; T.events.length = 0;
@@ -1426,6 +1447,10 @@ function onCrash(e, ev){
   const other = ev.body; if (other.isGround) return;
   const ct = ev.contact, imp = Math.abs(ct.getImpactVelocityAlongNormal());
   if (imp < 3.0) return;
+  if (imp>=8){
+    town.reactToImpact(e.car.chassis.position);
+    if (e===active && imp>=11) reportCityIncident(e.car.chassis.position,'collision');
+  }
   const now = performance.now(); if (now - (e.lastCrash || 0) < 140) return; e.lastCrash = now;
   const r = ct.bi === e.car.chassis ? ct.ri : ct.rj, c = e.car.chassis.position;
   _wp.set(c.x + r.x, Math.max(0.2, c.y + r.y), c.z + r.z);
@@ -1437,7 +1462,7 @@ function onCrash(e, ev){
   if (e === active){ shake = Math.min(1, shake + imp/16); crashSound(imp); if (before < 1 && e.damage >= 1) toast('WRECKED!'); else if (imp > 9) toast('CRASH!'); }
   else if (imp > 6) crashSound(imp*0.6);
   const oe = other.entity;
-  if (oe && oe.static && !oe.recoveryTarget && imp > 3.2 && !crashQ.includes(oe)) crashQ.push({ e:oe, imp, vx:(oe.x - c.x), vz:(oe.z - c.z) });
+  if (oe && oe.static && !oe.recoveryTarget && !oe.policeDuty && imp > 3.2 && !crashQ.includes(oe)) crashQ.push({ e:oe, imp, vx:(oe.x - c.x), vz:(oe.z - c.z) });
 }
 function flushCrashQ(){
   while (crashQ.length){
@@ -1652,6 +1677,8 @@ function selectVehicle(i,personalId=null,restoring=false){
   setMode(false); labelCar(); markSel();
 }
 function enterVehicle(e){
+  const ordinaryStreetCar=e.static && !e.fleetParking && !e.recoveryTarget && !e.policeDuty;
+  if (ordinaryStreetCar) reportCityIncident(vehPos(e),'theft');
   if (e.static){ const d = e.damage || 0; e = toDynamic(e, null, d); }
   active = e; player = e.car; curIdx = e.idx;
   phys.world.removeBody(walker.body);
@@ -1669,7 +1696,7 @@ function exitVehicle(){
 function findTarget(){
   const p = walker.body.position; let best = null, bd = 1.5;
   for (const e of vehicles){
-    if (e.recoveryTarget) continue;
+    if (e.recoveryTarget || e.policeDuty) continue;
     const q = vehPos(e), dx = p.x - q.x, dz = p.z - q.z; if (dx*dx + dz*dz > 150) continue;
     const yw = vehYaw(e), s = Math.sin(yw), cs = Math.cos(yw), hi = hullInfo(e.spec);
     const lx = dx*cs - dz*s, lz = dx*s + dz*cs - hi.cy;
@@ -1816,7 +1843,7 @@ function addParked(i, x, z, hd){
 function buildDepot(){
   for (let i=0;i<fleetCount;i++){
     const col = i % depotColumns, row = Math.floor(i/depotColumns);
-    addParked(i, DEPOT.x0 + (col+0.5)*bayWidth, DEPOT.z0 + (row+0.5)*bayDepth, 0);
+    addParked(i, DEPOT.x0 + (col+0.5)*bayWidth, DEPOT.z0 + (row+0.5)*bayDepth, 0).fleetParking=true;
   }
 }
 let prng = 99; const rr = () => { prng = (prng*1664525 + 1013904223) >>> 0; return prng/4294967296; };
@@ -1895,6 +1922,7 @@ addEventListener('keydown', e=>{
   if (shopPanelOpen) return;
   if (careerView && !['KeyB','KeyJ','KeyG'].includes(e.code)) return;
   if (e.code==='KeyP') cycleRes(); if (e.code==='KeyR') resetToRoad(); if (e.code==='KeyO') toggleOutline(); if (e.code==='KeyM') toggleSound();
+  if (e.code==='KeyX' && !careerView){ settlePolice(); return; }
   if (e.code==='KeyB') { toggleCareerMap(); return; }
   if (e.code==='KeyJ') { handleJobs(); return; }
   if (careerView){ if (e.code==='KeyG') closeCareerPanel(); return; }
@@ -2076,6 +2104,7 @@ function frame(){
     extList.length = 0;
     for (const e of vehicles){ if (!e.car) continue; const c = e.car.chassis, yw = vehYaw(e); extList.push({ x:c.position.x, z:c.position.z, hd:yw, L:e.spec.L, W:e.spec.W, v:c.velocity.x*Math.sin(yw) + c.velocity.z*Math.cos(yw) }); }
     if (onFoot) extList.push({ x:walker.body.position.x, z:walker.body.position.z, hd:0, L:0.7, W:0.7, v:0 });
+    eventTrafficObstacle(extList);
     town.update(dt, extList); syncAI(); syncPeds(); updateLights();
     for (const ev of town.events){ toast('OOPS!'); shake = Math.min(1, shake + 0.35); crashSound(6); spawnSparks(new THREE.Vector3(ev.x, 0.6, ev.z), 5, 3); }
   }
@@ -2142,6 +2171,8 @@ function frame(){
   else { if (st.air > 0.6) toast(`AIR ${st.air.toFixed(1)}s!`); st.air = 0; }
   const dep = yardDist(focus.x, focus.z) < 0.5;
   if (dep && !st.depot) toast('FLEET DEPOT'); st.depot = dep;
+  updatePolice(focus,dt);
+  updateStreetEvents(dt,focus);
   updateRecoveryHud(focus,performance.now());
   if (careerView==='map') drawCareerMap();
   const sn = inShop?'THREADS CLOTHING':streetAt(focus.x, focus.z); if (sn !== st.street){ st.street = sn; streetEl.textContent = sn.toUpperCase(); }
@@ -2529,6 +2560,7 @@ function loadCareer(saved){
   return { deliveries:count('deliveries'), fares:count('fares'), cars,
     selected:Object.hasOwn(cars,saved?.selected) ? saved.selected : 'pickup',
     job:validJob ? {id:job.id,stage:job.stage,checkpoint} : null,
+    event:['breakdown','blocked','spill'].includes(saved?.event) && !validJob ? saved.event : null,
     best: saved?.best && typeof saved.best==='object' ? saved.best : {} };
 }
 function fleetIndex(id,variant=0){ return FLEET.findIndex(spec=>spec.id===id)*4+variant; }
@@ -2762,12 +2794,176 @@ function drawCareerMap(){
 let careerWaypoint=null;
 
 // Extension hooks for district activities.
-function appendExtraDispatch(){}
-function handleExtraJob(){ return false; }
-function extraJobActive(){ return false; }
-function extraJobInfo(){ return null; }
-function cancelExtraJob(){}
-function mapExtraPlaces(){}
+function appendExtraDispatch(){ appendStreetDispatch(); }
+function handleExtraJob(){ return finishEventJob(); }
+function extraJobActive(){ return !!eventJob(); }
+function extraJobInfo(){ return eventJobInfo(); }
+function cancelExtraJob(){ cancelEventJob(); }
+function mapExtraPlaces(mark){ if(streetEvent) mark(streetEvent.event,'Incident','#ffc770'); }
+
+const POLICE_STATES={reported:'Reported',pursuit:'Pursuit',searching:'Searching'};
+const POLICE_FINE=45;
+let report=null, patrol=null, lastPoliceClear=-Infinity;
+const policeHud=document.getElementById('policeHud');
+const policeStatus=document.getElementById('policeStatus');
+const policeSettle=document.getElementById('policeSettle');
+
+function cityVisibleBetween(a,b){
+  const from=new CANNON.Vec3(a.x,1.3,a.z), to=new CANNON.Vec3(b.x,1.3,b.z);
+  let blocked=false;
+  phys.world.raycastAll(from,to,{skipBackfaces:true},hit=>{
+    if (!hit.body.entity && !hit.body.isGround && hit.body.mass===0) blocked=true;
+  });
+  return !blocked;
+}
+function reportCityIncident(position,kind){
+  if (inShop || report || performance.now()-lastPoliceClear<8000) return;
+  const witnessed=town.peds.some(p=>distanceTo(p,position)<16 && cityVisibleBetween(p,position));
+  if (!witnessed) return;
+  report={state:'reported',last:{x:position.x,z:position.z},time:0,lost:0};
+  toast(kind==='theft'?'VEHICLE THEFT REPORTED':'COLLISION REPORTED');
+}
+function clearPolice(){
+  if (patrol){ destroyEntity(patrol); patrol=null; }
+  report=null; lastPoliceClear=performance.now();
+}
+function startPatrol(focus){
+  const junctions=XS.flatMap(x=>ZS.map(z=>({x,z:z+2})));
+  const choices=junctions.filter(p=>distanceTo(p,focus)>28 && distanceTo(p,focus)<62 &&
+    vehicles.every(e=>distanceTo(vehPos(e),p)>5));
+  choices.sort((a,b)=>distanceTo(a,report.last)-distanceTo(b,report.last));
+  if (!choices.length) return false;
+  patrol=addParked(fleetIndex('police'),choices[0].x,choices[0].z,0);
+  patrol.policeDuty=true;
+  patrol.body.type=CANNON.Body.KINEMATIC;
+  return true;
+}
+function movePatrol(target,dt){
+  const next=turnStep(patrol,target), dx=next.x-patrol.x,dz=next.z-patrol.z;
+  const d=Math.hypot(dx,dz);
+  const pace=d<2 ? 0 : Math.min(d,(report.state==='pursuit'?13:8)*dt);
+  if (pace){
+    patrol.x+=dx/d*pace; patrol.z+=dz/d*pace;
+    patrol.hd=Math.atan2(dx,dz);
+  }
+  const {x,z,hd,group,body}=patrol;
+  group.position.set(x,hgt(x,z),z); group.rotation.y=hd;
+  body.position.copy(group.position); body.quaternion.setFromAxisAngle(Y_AXIS,hd); body.aabbNeedsUpdate=true;
+  for(const {m,R} of group.userData.wheels) m.rotation.x+=pace/R;
+}
+function canSettlePolice(){
+  if(report?.state!=='pursuit' || !patrol || inShop) return false;
+  const p=careerFocus();
+  const v=onFoot ? walker.body.velocity : active.car.chassis.velocity;
+  return distanceTo(p,patrol)<8 && Math.hypot(v.x,v.z)<1.2;
+}
+function settlePolice(){
+  if(!canSettlePolice()) return;
+  const fine=Math.min(POLICE_FINE,wardrobe.credits);
+  wardrobe.credits-=fine; saveWardrobe(); clearPolice(); toast(`FINE PAID · £${fine}`);
+}
+policeSettle.addEventListener('click',settlePolice);
+function updatePolice(focus,dt){
+  policeHud.hidden=!report || inShop;
+  if (!report) return;
+  report.time+=dt;
+  if (!patrol && report.time>3 && !inShop) startPatrol(focus);
+  if (!patrol && report.time>25){ clearPolice(); return; }
+  if (patrol){
+    const sees=!inShop && distanceTo(patrol,focus)<21 && cityVisibleBetween(patrol,focus);
+    if (sees){
+      report.state='pursuit'; report.time=0; report.lost=0;
+      report.last={x:focus.x,z:focus.z};
+    } else if (report.state==='pursuit'){
+      report.lost+=dt;
+      if (report.lost>=3.5){ report.state='searching'; report.time=0; }
+    }
+    movePatrol(report.last,dt);
+    if ((report.state==='searching' && report.time>=14) ||
+        (report.state==='reported' && report.time>=25)){
+      clearPolice(); toast('POLICE RESPONSE CLEARED'); return;
+    }
+  }
+  policeSettle.hidden=!canSettlePolice();
+  hudText(policeStatus,POLICE_STATES[report.state]+
+    (report.state==='searching' ? ` · ${Math.ceil(14-report.time)}s` : ''));
+}
+
+const STREET_EVENTS=[
+  {id:'breakdown',name:'Park Lane breakdown',x:32,z:25.9,car:'hatch',hd:Math.PI/2,pay:42},
+  {id:'blocked',name:'Blocked lane',x:51.8,z:-4,pay:50},
+  {id:'spill',name:'Delivery spill',x:65,z:79.8,pay:58},
+];
+let streetEvent=null, streetEventNext=42, eventSequence=0;
+function eventJob(){ return STREET_EVENTS.find(event=>event.id===wardrobe.career.event); }
+function makeStreetEvent(event){
+  const model=new THREE.Group();
+  if (event.car){
+    const idx=fleetIndex(event.car);
+    const car=staticVehicle(idx>>2,idx&3);car.rotation.y=event.hd;model.add(car);
+  }
+  for(let i=0;i<3;i++){
+    const cone=new THREE.Mesh(eventConeGeo,paintMat(0xe5872b));
+    cone.position.set(event.car ? -2.5 : i*.9-.9,.34,event.car ? 1.35-i*.48 : i%2*.65);
+    model.add(cone);
+  }
+  if (event.id==='spill'){
+    for(let i=0;i<3;i++){
+      wardrobePart(model,0x916744,i*.48-.6,.19,-.66,.36,.34,.42);
+    }
+  }
+  model.position.set(event.x,hgt(event.x,event.z),event.z);scene.add(model);
+  streetEvent={event,model,life:90};
+}
+const eventConeGeo=new THREE.ConeGeometry(.23,.68,6);
+function clearStreetEvent(){
+  if (streetEvent) scene.remove(streetEvent.model);
+  streetEvent=null; streetEventNext=40;
+}
+function updateStreetEvents(dt,focus){
+  if (inShop || chapterStep()!=='complete') return;
+  if (streetEvent){
+    if (!eventJob() && (streetEvent.life-=dt)<=0) clearStreetEvent();
+    return;
+  }
+  if ((streetEventNext-=dt)>0 && !eventJob()) return;
+  const e=eventJob() ?? STREET_EVENTS[eventSequence++%STREET_EVENTS.length];
+  if (!eventJob() && distanceTo(focus,e)<17){ streetEventNext=5; return; }
+  makeStreetEvent(e);
+}
+function eventTrafficObstacle(list){
+  if(streetEvent){
+    const e=streetEvent.event;
+    list.push({x:e.x,z:e.z,hd:e.hd??0,L:e.car?4:2.5,W:1.4,v:0});
+  }
+}
+function appendStreetDispatch(){
+  if (chapterStep()!=='complete' || !streetEvent) return;
+  const e=streetEvent.event;
+  careerButton(careerRow(e.name,`Roadside assistance · £${e.pay}`),'Respond',()=>{
+    if (wardrobe.career.job || wardrobe.recovery.phase || extraJobActive()) return;
+    wardrobe.career.event=e.id; saveWardrobe(); closeCareerPanel();
+  });
+}
+function eventJobInfo(){
+  const e=eventJob();
+  if (!e) return null;
+  return {target:e,title:e.name,detail:`Stop nearby to clear the incident · £${e.pay}`,
+    action:'Clear incident',enabled:stationaryAt(e,6)};
+}
+function finishEventJob(){
+  const e=eventJob();
+  if (!e) return false;
+  if (stationaryAt(e,6)){
+    wardrobe.credits+=e.pay; wardrobe.career.event=null;
+    clearStreetEvent(); saveWardrobe(); toast(`ROAD CLEARED · +£${e.pay}`);
+  }
+  return true;
+}
+function cancelEventJob(){
+  if (!eventJob()) return false;
+  wardrobe.career.event=null;saveWardrobe();clearStreetEvent();return true;
+}
 
 
 // ---------- load the Blender fleet, then start ----------
