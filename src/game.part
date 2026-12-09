@@ -20,21 +20,37 @@ const RES = [90, 135, 180, 270, 0]; // 0 = native resolution
 let resIdx = 3, viewH = 270;
 let FRUST = 24, frustTarget = 24, aspect = 1; // world units visible vertically
 const camera = new THREE.OrthographicCamera(-1,1,1,-1,1,200);
+const followCamera = new THREE.PerspectiveCamera(54,1,.08,180);
+let followOnFoot = false;
+const camBtn = document.getElementById('camBtn');
+function toggleFootCamera(){
+  if (!onFoot || shopPanelOpen) return;
+  followOnFoot = !followOnFoot;
+  camBtn.textContent = followOnFoot ? 'CAM: FOLLOW' : 'CAM: OVERHEAD';
+  camBtn.setAttribute('aria-pressed',String(followOnFoot));
+}
+camBtn.addEventListener('click',toggleFootCamera);
 let rt = null;
 const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 const postMat = new THREE.ShaderMaterial({
-  uniforms: { tColor:{value:null}, tDepth:{value:null}, px:{value:new THREE.Vector2()}, on:{value:1} },
+  uniforms: { tColor:{value:null}, tDepth:{value:null}, px:{value:new THREE.Vector2()}, on:{value:1}, perspective:{value:false}, clip:{value:new THREE.Vector2(followCamera.near,followCamera.far)} },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }',
   fragmentShader: `
     uniform sampler2D tColor, tDepth; uniform vec2 px; uniform float on; varying vec2 vUv;
+    uniform bool perspective;
+    uniform vec2 clip;
+    float eyeDepth(float d) {
+      return clip.x * clip.y / (clip.y - d * (clip.y - clip.x));
+    }
     void main(){
       vec4 c = texture2D(tColor, vUv);
       float d = texture2D(tDepth, vUv).x;
       vec2 o[4]; o[0]=vec2(px.x,0.); o[1]=vec2(-px.x,0.); o[2]=vec2(0.,px.y); o[3]=vec2(0.,-px.y);
       float best = d; vec2 bo = vec2(0.);
       for (int i=0;i<4;i++){ float n = texture2D(tDepth, vUv+o[i]).x; if (n < best){ best = n; bo = o[i]; } }
-      // ortho depth is linear: 0.004 ~ 0.8 world units in front of this pixel -> outline
-      if (on > .5 && d - best > 0.004 && texture2D(tColor, vUv+bo).a > 0.75){ c.rgb = mix(texture2D(tColor, vUv+bo).rgb * 0.12, vec3(0.04,0.05,0.09), 0.6); }
+      float depth = eyeDepth(best);
+      bool edge = perspective ? eyeDepth(d) - depth > 0.24 + depth * 0.02 : d - best > 0.004;
+      if (on > .5 && edge && texture2D(tColor, vUv+bo).a > 0.75){ c.rgb = mix(texture2D(tColor, vUv+bo).rgb * 0.12, vec3(0.04,0.05,0.09), 0.6); }
       gl_FragColor = c;
       #include <colorspace_fragment>
     }`,
@@ -66,6 +82,7 @@ function resize(){
   postMat.uniforms.tColor.value = rt.texture; postMat.uniforms.tDepth.value = rt.depthTexture;
   postMat.uniforms.px.value.set(1/w, 1/h);
   aspect = w/h; setCam();
+  followCamera.aspect = aspect; followCamera.updateProjectionMatrix();
   document.getElementById('pixBtn').textContent = target ? `PIXELS: ${target}P` : 'PIXELS: OFF';
 }
 addEventListener('resize', resize);
@@ -223,8 +240,8 @@ const cutU = { uFocus:{ value:new THREE.Vector3() }, uCR:{ value:new THREE.Vecto
 vcMat.onBeforeCompile = sh => {
   Object.assign(sh.uniforms, cutU);
   sh.vertexShader = sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed,1.0)).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP; uniform vec3 uFocus, uCR, uCU, uCD; uniform float uRad;').replace('void main() {','float bay2(vec2 a){ a = floor(a); return fract(a.x*.5 + a.y*a.y*.75); }\nfloat bay4(vec2 a){ return bay2(.5*a)*.25 + bay2(a); }\nvoid main() {\n vec3 q = vWP - uFocus; float sx = dot(q,uCR), sy = dot(q,uCU), dd = dot(q,uCD); float cd = (sx*sx*0.55 + sy*sy)/uRad;\n if (dd > 2.2 && cd < 1.0 && bay4(gl_FragCoord.xy) >= smoothstep(0.4,1.0,cd)*0.55) discard;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\n if (dd > 2.2 && cd < 1.0) gl_FragColor.a = 0.5;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP; uniform vec3 uFocus, uCR, uCU, uCD; uniform float uRad;').replace('void main() {','float bay2(vec2 a){ a = floor(a); return fract(a.x*.5 + a.y*a.y*.75); }\nfloat bay4(vec2 a){ return bay2(.5*a)*.25 + bay2(a); }\nvoid main() {\n vec3 q = vWP - uFocus; float sx = dot(q,uCR), sy = dot(q,uCU), dd = dot(q,uCD); float cd = (sx*sx*0.55 + sy*sy)/max(uRad, 0.001);\n if (uRad > 0.0 && dd > 2.2 && cd < 1.0 && bay4(gl_FragCoord.xy) >= smoothstep(0.4,1.0,cd)*0.55) discard;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\n if (uRad > 0.0 && dd > 2.2 && cd < 1.0) gl_FragColor.a = 0.5;');
 };
 const GLASS = 0x35566d, WHITE = 0xf1efe6, DARK = 0x2a2c33;
 const ryOf = f => Math.atan2([1,0,-1,0][f], [0,1,0,-1][f]);
@@ -693,7 +710,7 @@ function findStoreTarget(){
   return best;
 }
 function setShopLayers(layer){
-  camera.layers.set(layer); walker.g.traverse(o=>o.layers.set(layer)); arrow.layers.set(layer);
+  camera.layers.set(layer); followCamera.layers.set(layer); walker.g.traverse(o=>o.layers.set(layer)); arrow.layers.set(layer);
 }
 function enterClothingShop(){
   if (!Lo.clothingShop) return;
@@ -971,6 +988,7 @@ addEventListener('keydown', e=>{
   if (e.repeat) return; keys.add(e.code);
   if (e.code==='Escape'){ e.preventDefault(); if (shopPanelOpen) closeWardrobe(); else if (inShop) leaveClothingShop(); return; }
   if (shopPanelOpen) return;
+  if (e.code==='KeyC' && gEl.style.display !== 'flex') toggleFootCamera();
   if (e.code==='KeyP') cycleRes(); if (e.code==='KeyR') resetToRoad(); if (e.code==='KeyO') toggleOutline(); if (e.code==='KeyM') toggleSound();
   if (e.code==='KeyF'||e.code==='Enter') act();
   if (e.code==='KeyG' && !inShop) toggleGarage(); if (e.code==='KeyE'||e.code==='BracketRight') { if(!onFoot) selectVehicle(curIdx+1); } if (e.code==='KeyQ'||e.code==='BracketLeft') { if(!onFoot) selectVehicle(curIdx-1); }
@@ -1110,6 +1128,27 @@ const cR = new THREE.Vector3(), cU = new THREE.Vector3(), cF = new THREE.Vector3
 camera.matrixWorld.extractBasis(cR, cU, cF);
 const camTarget = new THREE.Vector3(), look = new THREE.Vector3();
 const scrRight = new THREE.Vector2(cR.x, cR.z).normalize(), scrUp = new THREE.Vector2(-camDir.x, -camDir.z).normalize();
+const followAnchor = new CANNON.Vec3(), followEnd = new CANNON.Vec3();
+const followOffset = new THREE.Vector3(), followLook = new THREE.Vector3();
+let followDistance = 1;
+function placeFollowCamera(dt){
+  const p = walker.body.position, ground = p.y - WR;
+  const fx = Math.sin(walker.face), fz = Math.cos(walker.face);
+  followAnchor.set(p.x,ground+1.35,p.z);
+  followOffset.set(-fx*4.35,1.35,-fz*4.35);
+  followEnd.set(p.x+followOffset.x,followAnchor.y+followOffset.y,p.z+followOffset.z);
+  const length = followOffset.length();
+  let available = length;
+  // Retract before hitting a wall, then ease back out as the view clears.
+  phys.world.raycastAll(followAnchor,followEnd,{skipBackfaces:true},hit => {
+    if (hit.body !== walker.body) available = Math.min(available,hit.distance-.2);
+  });
+  const fraction = Math.max(.055,available/length);
+  followDistance = Math.min(fraction,followDistance+(fraction-followDistance)*Math.min(1, dt*5));
+  followCamera.position.copy(followAnchor).addScaledVector(followOffset,followDistance);
+  followLook.set(p.x+fx*1.35,ground+1.05,p.z+fz*1.35);
+  followCamera.lookAt(followLook);
+}
 function placeCamera(t){
   const wpp = FRUST/viewH; // world units per rendered pixel
   const jx = shake > 0.02 ? Math.round((Math.random()-.5)*shake*9)*wpp : 0, jy = shake > 0.02 ? Math.round((Math.random()-.5)*shake*9)*wpp : 0;
@@ -1132,11 +1171,19 @@ function frame(){
   const sx = Math.max(-1, Math.min(1, input.steer + (kR?1:0) - (kL?1:0)));
   const inp = { steer:sx, gas:input.gas || kU, brake:input.brake || kD, handbrake:input.hb || keys.has('Space') || keys.has('ShiftLeft') };
   const horn = input.horn || keys.has('KeyH');
-  // pedestrian target velocity (screen-relative: stick up = away from the camera)
+  const following = onFoot && followOnFoot;
+  // Overhead movement is screen-relative. Follow mode turns in place and walks along the heading.
   let tvx = 0, tvz = 0, wspeed = 0;
   if (onFoot && !shopPanelOpen){
     const sy = Math.max(-1, Math.min(1, input.fwd + (kU?1:0) - (kD?1:0))), m = Math.hypot(sx, sy);
-    if (m > 0.08){
+    if (following){
+      if (Math.abs(sx) > .08) walker.face -= sx*dt*2.4;
+      if (Math.abs(sy) > .08){
+        wspeed = sy > 0 ? 5.4 : 2.5;
+        tvx = Math.sin(walker.face)*sy*wspeed;
+        tvz = Math.cos(walker.face)*sy*wspeed;
+      }
+    } else if (m > 0.08){
       wspeed = m > 0.85 ? 5.4 : 1.6 + m*3.2;
       const dx = (scrRight.x*sx + scrUp.x*sy)/m, dz = (scrRight.y*sx + scrUp.y*sy)/m;
       tvx = dx*wspeed; tvz = dz*wspeed;
@@ -1223,8 +1270,11 @@ function frame(){
   else { const c = active.car.chassis; look.set(c.velocity.x, 0, c.velocity.z).multiplyScalar(0.32); if (look.length() > 6) look.setLength(6); look.add(c.position); }
   camTarget.lerp(look, Math.min(1, dt*(onFoot?6:3.5)));
   placeCamera(camTarget);
-  cutU.uFocus.value.set(focus.x, 1.0, focus.z); cutU.uCR.value.copy(cR); cutU.uCU.value.copy(cU); cutU.uCD.value.copy(camDir); cutU.uRad.value = onFoot ? 12 : 26 + (active.spec.L-4.5)*3;
-  renderer.setRenderTarget(rt); renderer.render(scene, camera);
+  cutU.uFocus.value.set(focus.x, 1.0, focus.z); cutU.uCR.value.copy(cR); cutU.uCU.value.copy(cU); cutU.uCD.value.copy(camDir); cutU.uRad.value = following ? 0 : onFoot ? 12 : 26 + (active.spec.L-4.5)*3;
+  if (following) placeFollowCamera(dt);
+  else followDistance = 1;
+  postMat.uniforms.perspective.value = following;
+  renderer.setRenderTarget(rt); renderer.render(scene, following ? followCamera : camera);
   renderer.setRenderTarget(null); renderer.render(postScene, postCam);
 }
 
