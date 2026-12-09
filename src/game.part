@@ -1183,10 +1183,11 @@ addEventListener('keydown', e=>{
   if (e.repeat) return; keys.add(e.code);
   if (e.code==='Escape'){ e.preventDefault(); if (careerView) closeCareerPanel(); else if (garageVisible()) closeGarage(); else if (shopPanelOpen) closeWardrobe(); else if (inShop) leaveClothingShop(); return; }
   if (shopPanelOpen) return;
-  if (careerView && !['KeyB','KeyJ','KeyG'].includes(e.code)) return;
+  if (careerView && !['KeyB','KeyJ','KeyG','KeyL'].includes(e.code)) return;
   if (e.code==='KeyP') cycleRes(); if (e.code==='KeyR') resetToRoad(); if (e.code==='KeyO') toggleOutline(); if (e.code==='KeyM') toggleSound();
   if (e.code==='KeyC' && !careerView){ cycleGear(); return; }
   if (e.code==='KeyX' && !careerView){ settlePolice(); return; }
+  if (e.code==='KeyL') { toggleJournal(); return; }
   if (e.code==='KeyB') { toggleCareerMap(); return; }
   if (e.code==='KeyJ') { handleJobs(); return; }
   if (careerView){ if (e.code==='KeyG') closeCareerPanel(); return; }
@@ -1506,7 +1507,8 @@ new GLTFLoader().parse(bytes.buffer, '', gltf => {
   restoreRecoveryJob();
   if (!wardrobe.recovery.phase) restoreCareerJob();
   restoreCrewFighters();
-  if(!restoreSafehouseCheckpoint()){
+  const restoredDelivery=restoreMissionVehicle();
+  if(restoredDelivery || !restoreSafehouseCheckpoint()){
     camTarget.copy(player.chassis.position);
     walker.g.visible = false;
   }

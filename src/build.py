@@ -31,6 +31,7 @@ try:
         root / 'missions', {item['id'] for item in fleet},
         (src / 'career_catalog.js').read_text(encoding='utf-8'),
         (src / 'wardrobe.js').read_text(encoding='utf-8'),
+        (src / 'crews.js').read_text(encoding='utf-8'),
     )
 except ValueError as exc:
     raise SystemExit(f'Mission definition error: {exc}') from exc

@@ -50,6 +50,7 @@ function careerModal(title,view){
 function closeCareerPanel(){ careerView = null; careerPanel.hidden = true; }
 document.getElementById('careerClose').addEventListener('click',closeCareerPanel);
 document.getElementById('careerMapBtn').addEventListener('click',toggleCareerMap);
+document.getElementById('careerJournalBtn').addEventListener('click',toggleJournal);
 document.getElementById('myGarageBtn').addEventListener('click',showMyGarage);
 function careerRow(title,detail){
   const row = document.createElement('section'), name = document.createElement('strong'), copy = document.createElement('p');
@@ -219,7 +220,7 @@ function repaintPersonalVehicle(entity,variant){
   labelCar(); markSel();
 }
 function jobBlocksSwap(show=true){
-  const blocked=!!(winch || (wardrobe.recovery.phase && active===recoveryTruck && active) || wardrobe.career.job || eventJob() || trial);
+  const blocked=!!(winch || (wardrobe.recovery.phase && active===recoveryTruck && active) || (active && active===currentDeliveryVehicle()) || wardrobe.career.job || eventJob() || trial);
   if (blocked && show) toast('FINISH OR CANCEL THE JOB FIRST');
   return blocked;
 }
@@ -274,12 +275,67 @@ function roadRoute(point,target){
 function turnStep(point,target){
   return roadRoute(point,target).find(p=>distanceTo(point,p)>6) ?? target;
 }
+const MAP_KEY={
+  player:{label:'You',color:'#8ff4cb',shape:'circle'},
+  job:{label:'Job or waypoint',color:'#ffce76',shape:'diamond'},
+  crew:{label:'Crew contact',color:'#f29d8d',shape:'square'},
+  shop:{label:'Shops and venues',color:'#c7b5ff',shape:'square'},
+  home:{label:'Safehouse',color:'#93dded',shape:'diamond'},
+  depot:{label:'Fleet Depot',color:'#fff0c5',shape:'square'},
+};
+let journalObjective=null;
+function toggleJournal(){
+  if(careerView==='journal'){ closeCareerPanel(); return; }
+  if(!careerModal('Tipton Journal','journal')) return;
+  if(journalObjective){
+    const {title,detail,target}=journalObjective;
+    const row=careerRow(title,detail);
+    if(target && !inShop) careerButton(row,'Show objective on map',()=>toggleCareerMap(target));
+  } else {
+    const chapter=chapterStep();
+    const next={recovery:'Start at Fleet Depot. Take a recovery call from Mags.',
+      delivery:'Take the workshop parts run from Dispatch.',taxi:'Take your first taxi fare from Dispatch.',
+      complete:'Visit a contact for work, or pick a repeatable job from Dispatch.'};
+    const row=careerRow('Nothing active',next[chapter]);
+    if(!inShop) careerButton(row,'Open dispatch',showCareerDispatch);
+  }
+  const story=missionById.get('crossing-the-canal');
+  if(story && missionAvailable(story)){
+    const row=careerRow(story.title,story.offer.hint);
+    if(!inShop) careerButton(row,'Find Kit on the map',()=>toggleCareerMap(missionContactPoint(story.offer.at)));
+  }
+  for(const mission of MISSION_CONTENT){
+    if(!mission.offer.requires || !missionAvailable(mission)) continue;
+    const row=careerRow(`New work · ${mission.title}`,mission.offer.text);
+    const point=missionContactPoint(mission.offer.at);
+    if(!inShop && point) careerButton(row,'Find the contact',()=>toggleCareerMap(point));
+  }
+  for(const [id,choices] of Object.entries(missionProgress().completed)){
+    const mission=missionById.get(id);
+    if(!mission) continue;
+    const outcomes=Object.entries(choices).map(([step,choice])=>
+      mission.steps[step]?.options?.find(o=>o.id===choice)?.button).filter(Boolean);
+    careerRow(`Completed · ${mission.title}`,outcomes.length ? outcomes.join(' · ') : 'Finished');
+  }
+}
+function mapLegend(){
+  const list=document.createElement('ul');
+  list.className='careerMapLegend';
+  list.setAttribute('aria-label','Map legend');
+  for(const item of Object.values(MAP_KEY)){
+    const entry=document.createElement('li'), icon=document.createElement('i');
+    icon.dataset.shape=item.shape;icon.style.backgroundColor=item.color;
+    icon.setAttribute('aria-hidden','true');
+    entry.append(icon,document.createTextNode(item.label));list.append(entry);
+  }
+  return list;
+}
 let careerMapPin=null;
 function toggleCareerMap(pin){
   if (careerView==='map'){ closeCareerPanel(); return; }
   if (inShop || !careerModal('Tipton Map','map')) return;
   careerMapPin=Number.isFinite(pin?.z) ? pin : null;
-  careerContent.append(mapCanvas);
+  careerContent.append(mapCanvas,mapLegend());
   mapCanvas.hidden=false;
   drawCareerMap();
 }
@@ -293,21 +349,29 @@ function drawCareerMap(){
   for(const x of XS) ctx.fillRect(X(x-4),Z(ZS[0]),X(8)-X(0),Z(ZS.at(-1))-Z(ZS[0]));
   for(const z of ZS) ctx.fillRect(X(XS[0]),Z(z-4),X(XS.at(-1))-X(XS[0]),Z(8)-Z(0));
   ctx.fillRect(X(-114),Z(-4),X(-30)-X(-114),Z(8)-Z(0));
-  function mark(point,label,color){
-    const x=X(point.x),y=Z(point.z); ctx.fillStyle=color;
-    ctx.fillRect(x-3,y-3,6,6); ctx.font='12px monospace'; ctx.fillText(label,x+7,y+4);
+  function mark(point,label,group){
+    const x=X(point.x),y=Z(point.z),style=MAP_KEY[group];
+    ctx.fillStyle=style.color;
+    if(style.shape==='square') ctx.fillRect(x-3,y-3,6,6);
+    else {
+      ctx.beginPath();
+      if(style.shape==='circle') ctx.arc(x,y,4,0,Math.PI*2);
+      else {ctx.moveTo(x,y-5);ctx.lineTo(x+5,y);ctx.lineTo(x,y+5);ctx.lineTo(x-5,y);ctx.closePath();}
+      ctx.fill();
+    }
+    ctx.font='12px monospace';ctx.fillText(label,x+7,y+4);
   }
   if (target){
     ctx.strokeStyle='#ffce76'; ctx.lineWidth=2; ctx.beginPath();
     ctx.moveTo(X(p.x),Z(p.z));
     for(const step of roadRoute(p,target)) ctx.lineTo(X(step.x),Z(step.z));
     ctx.stroke();
-    mark(target,'Objective','#ffce76');
+    mark(target,'Objective','job');
   }
-  mark(RECOVERY_BAY,'Fleet Depot','#fff0c5');
-  mark(clothingDoor(),'Threads','#c0b0ff');
+  mark(RECOVERY_BAY,'Fleet Depot','depot');
+  mark(clothingDoor(),'Threads','shop');
   mapExtraPlaces(mark);
-  mark(p,'You','#8ff4cb');
+  mark(p,'You','player');
 }
 let careerWaypoint=null;
 
@@ -317,4 +381,9 @@ function handleExtraJob(){ return handleMissionAction() || handleCrewJob() || fi
 function extraJobActive(){ return missionBetweenJobs() || crewContractActive() || !!eventJob() || !!trial; }
 function extraJobInfo(){ return missionWorldInfo() ?? crewJobInfo() ?? eventJobInfo() ?? currentTrialInfo(); }
 function cancelExtraJob(){ if(!cancelMissionWorld() && !cancelCrewContract() && !cancelEventJob()) trial=null; }
-function mapExtraPlaces(mark){ if(streetEvent) mark(streetEvent.event,'Incident','#ffc770'); for(const venue of VENUES) if(venue.house) mark(venueDoor(venue),venue.name,'#ddc69b'); addCrewMapPins(mark); }
+function mapExtraPlaces(mark){
+  if(streetEvent) mark(streetEvent.event,'Incident','job');
+  for(const venue of VENUES)
+    if(venue.house) mark(venueDoor(venue),venue.name,venue.id==='safehouse'?'home':'shop');
+  addCrewMapPins(mark);
+}

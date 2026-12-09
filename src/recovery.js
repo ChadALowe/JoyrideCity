@@ -219,7 +219,7 @@ function recoveryAction(){
     completeMissionAdapter('recover',event);
     saveWardrobe();
     dispatchOpen = false;
-    toast(rewarded ? `RECOVERED · +£${call.pay}` : 'RECOVERED');
+    toast(rewarded && call.pay ? `RECOVERED · +£${call.pay}` : 'RECOVERED');
   }
 }
 
@@ -353,6 +353,7 @@ function updateRecoveryHud(focus){
   jobAction.disabled = !enabled;
   if (action) hudText(jobAction,action);
   careerWaypoint = target;
+  journalObjective = jobCard.hidden ? null : {title,detail,target};
   jobDirection.hidden = !target;
   waypoint.visible = !!target && !service.hidden;
   if (!target) return;

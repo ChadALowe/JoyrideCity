@@ -1,0 +1,67 @@
+{
+  "id": "crossing-the-canal",
+  "title": "Crossing the Canal",
+  "offer": {
+    "at": "rooks", "after": "chapter",
+    "text": "Kit: A grey estate got left up by Castle Hill. Fetch it on the flatbed and bring it to Fleet Depot. I’ll be in touch once it’s off the street.",
+    "hint": "Speak to Kit at the Canal Rooks’ towpath post.",
+    "button": "Take Kit’s recovery"
+  },
+  "start": "recover",
+  "locations": {
+    "abandoned-estate": [45.3, -56],
+    "canal-handoff": [14.7, 64],
+    "foundry-handoff": [14.7, -56],
+    "owner-handoff": [26, 73.5]
+  },
+  "steps": {
+    "recover": {
+      "type": "recover", "call": "canal-estate", "at": "abandoned-estate",
+      "car": "estate", "variant": 0, "heading": 3.141592653589793, "pay": 0,
+      "next": "who-gets-the-car"
+    },
+    "who-gets-the-car": {
+      "type": "choice", "title": "Crossing the Canal · Three calls",
+      "text": "Kit says the estate was payment for a job. Red says it’s a Foundry motor and offers more. Jo puts Mo on the line: the logbook is in Mo’s name, and she needs the car for work.",
+      "button": "Decide who gets the car",
+      "options": [
+        {"id": "kit", "title": "Kit · £105", "text": "Keep your word to Kit. He’ll have more canal work for you.", "button": "Back Kit", "next": "deliver-kit"},
+        {"id": "red", "title": "Red · £155", "text": "Take Red’s higher offer. He’ll send parts runs your way.", "button": "Take Red’s offer", "next": "deliver-red"},
+        {"id": "owner", "title": "Mo · £80", "text": "Return the estate to Mo at Canal Cup. You’ll get honest work through Jo.", "button": "Return it to Mo", "next": "deliver-owner"}
+      ]
+    },
+    "deliver-kit": {
+      "type": "drive", "title": "Crossing the Canal · Kit’s handoff",
+      "text": "Drive the recovered estate to the marked spot by the Canal Rooks.",
+      "at": "canal-handoff", "vehicle": "estate", "button": "Park the estate",
+      "next": "kit-call", "cancel": "who-gets-the-car"
+    },
+    "deliver-red": {
+      "type": "drive", "title": "Crossing the Canal · Red’s handoff",
+      "text": "Drive the recovered estate to the marked spot by the Foundry Rats.",
+      "at": "foundry-handoff", "vehicle": "estate", "button": "Park the estate",
+      "next": "red-call", "cancel": "who-gets-the-car"
+    },
+    "deliver-owner": {
+      "type": "drive", "title": "Crossing the Canal · The rightful owner",
+      "text": "Drive the recovered estate to Canal Cup. Park on the road and go in to see Mo.",
+      "at": "owner-handoff", "vehicle": "estate", "button": "Park the estate",
+      "next": "mo-call", "cancel": "who-gets-the-car"
+    },
+    "kit-call": {
+      "type": "talk", "at": "rooks", "title": "Crossing the Canal · Speak to Kit",
+      "text": "Meet Kit on foot to collect your money.",
+      "speaker": "Kit · A deal’s a deal", "button": "Collect £105", "pay": 105
+    },
+    "red-call": {
+      "type": "talk", "at": "foundry", "title": "Crossing the Canal · Speak to Red",
+      "text": "Meet Red on foot to collect your money.",
+      "speaker": "Red · Good business", "button": "Collect £155", "pay": 155
+    },
+    "mo-call": {
+      "type": "talk", "at": "cafe", "title": "Crossing the Canal · Speak to Mo",
+      "text": "Mo: You saved me a week of bus fares. Jo and I could use a hand with some local runs.",
+      "speaker": "Mo · Home safe", "button": "Collect £80", "pay": 80
+    }
+  }
+}

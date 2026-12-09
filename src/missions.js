@@ -43,10 +43,16 @@ function missionBetweenJobs(){ return ['choice','talk','drive'].includes(current
 function missionKeepsEvening(){ return currentMission()?.mission.time==='evening'; }
 function missionAvailable(mission){
   if(missionProgress().active || Object.hasOwn(missionProgress().completed,mission.id)) return false;
+  const requires=mission.offer.requires;
+  if(requires && missionProgress().completed[requires.mission]?.[requires.choice]!==requires.option) return false;
   const chapter=chapterStep();
   return chapter==='complete' || mission.offer.after===chapter || !mission.offer.after;
 }
 function missionVenue(id){ return VENUES.find(v=>v.id===id && v.house); }
+function missionContactPoint(id){
+  const place=missionVenue(id);
+  return place ? venueDoor(place) : findCrew(id);
+}
 function missionOfferBlocked(){ return !!wardrobe.recovery.phase || !!wardrobe.career.job || extraJobActive(); }
 
 function addMissionDispatch(){
@@ -58,9 +64,9 @@ function addMissionDispatch(){
       const detail=offer.text ?? (step.type==='ride' ? `${streetAt(...mission.locations[step.drop])} · £${step.pay??0}` : '');
       careerButton(careerRow(mission.title,detail),offer.button,()=>startMission(mission),missionOfferBlocked());
     } else {
-      const venue=missionVenue(offer.at);
-      if(venue && offer.hint) careerButton(careerRow(mission.title,offer.hint),'Show on map',()=>{
-        closeCareerPanel();toggleCareerMap(venueDoor(venue));
+      const point=missionContactPoint(offer.at);
+      if(point && offer.hint) careerButton(careerRow(mission.title,offer.hint),'Show on map',()=>{
+        closeCareerPanel();toggleCareerMap(point);
       });
     }
   }
@@ -68,17 +74,17 @@ function addMissionDispatch(){
 function missionDialogue(step,choices){
   return step.dialogue?.lines[choices[step.dialogue.choice]] ?? step.text;
 }
-function addMissionsAtVenue(venue){
+function addMissionsAtContact(contact){
   for(const mission of MISSION_CONTENT){
     const offer=mission.offer;
-    if(offer.at===venue.id && missionAvailable(mission)){
+    if(offer.at===contact.id && missionAvailable(mission)){
       careerButton(careerRow(mission.title,offer.text),offer.button,()=>startMission(mission),missionOfferBlocked());
     }
   }
   const ctx=currentMission();
   if(ctx?.step.type==='choice')
     careerButton(careerRow(ctx.step.title,ctx.step.text),ctx.step.button,handleMissionAction);
-  if(ctx?.step.type==='talk' && ctx.step.at===venue.id){
+  if(ctx?.step.type==='talk' && ctx.step.at===contact.id){
     const {run,step}=ctx;
     careerButton(careerRow(step.speaker,missionDialogue(step,run.choices)),step.button,()=>{
       if(currentMission()?.run!==run || currentMission()?.step!==step) return;
@@ -88,12 +94,34 @@ function addMissionsAtVenue(venue){
   for(const [id,choices] of Object.entries(missionProgress().completed)){
     const mission=missionById.get(id);
     for(const step of Object.values(mission.steps)){
-      if(step.type==='talk' && step.at===venue.id && !step.next)
+      if(step.type==='talk' && step.at===contact.id && !step.next)
         careerRow(step.speaker,missionDialogue(step,choices));
     }
   }
 }
 
+function addMissionsAtVenue(venue){ addMissionsAtContact(venue); }
+let missionDeliveryVehicle=null;
+function currentDeliveryVehicle(){
+  return currentMission()?.step.type==='drive' && currentMission().step.vehicle ? missionDeliveryVehicle : null;
+}
+function restoreMissionVehicle(){
+  const step=currentMission()?.step;
+  if (step?.type!=='drive' || !step.vehicle) return false;
+  // Leave the collection bay open and avoid any cars the player parked in the yard.
+  const pads=[-7,-13,-19,-24].map(n=>({x:RECOVERY_BAY.x,z:RECOVERY_BAY.z+n,hd:Math.PI/2}));
+  const point=pads.find(p=>vehicles.every(e=>e===missionDeliveryVehicle || distanceTo(vehPos(e),p)>4.5)) ?? pads.at(-1);
+  if (missionDeliveryVehicle && vehicles.includes(missionDeliveryVehicle) && missionDeliveryVehicle.spec.id===step.vehicle){
+    if(onFoot) phys.world.removeBody(walker.body);
+    active=missionDeliveryVehicle;player=active.car;curIdx=active.idx;
+    resetCar(player,point.x,point.z,point.hd);
+    setMode(false);labelCar();markSel();
+  } else {
+    careerSpawnLoaner({truck:step.vehicle},point);
+    missionDeliveryVehicle=active;
+  }
+  return true;
+}
 function startMission(mission){
   if(!missionAvailable(mission) || missionOfferBlocked()) return;
   const run={id:mission.id,step:mission.start,choices:{},paid:[]};
@@ -133,7 +161,10 @@ function activateMissionStep({mission,step}){
   } else if(step.type==='recover'){
     if(inShop) leaveClothingShop();
     Object.assign(wardrobe.recovery,{event:step.call,phase:'garage',checkpoint:null});
-  } else if(step.type==='drive' && inShop) leaveClothingShop();
+  } else if(step.type==='drive'){
+    if(inShop) leaveClothingShop();
+    if(step.vehicle) restoreMissionVehicle();
+  }
 }
 
 function finishMission({mission,run}){
@@ -182,6 +213,7 @@ function cancelMissionWorld(){
   if(ctx?.step.type!=='drive') return false;
   if(ctx.step.cancel){
     ctx.run.step=ctx.step.cancel;
+    delete ctx.run.choices[ctx.step.cancel];
     activateMissionStep(currentMission());
   } else missionProgress().active=null;
   saveWardrobe(); toast('MISSION CANCELLED');
@@ -192,8 +224,11 @@ function missionWorldInfo(){
   if(!ctx) return null;
   const {step,mission}=ctx;
   if(step.type==='choice') return {title:step.title,detail:step.text,action:step.button,enabled:true};
-  if(step.type==='talk') return {target:venueDoor(missionVenue(step.at)),title:step.title,detail:step.text};
+  if(step.type==='talk') return {target:missionContactPoint(step.at),title:step.title,detail:step.text};
   if(step.type==='drive'){
+    if(step.vehicle && active!==missionDeliveryVehicle)
+      return {target:missionDeliveryVehicle ? vehPos(missionDeliveryVehicle) : RECOVERY_BAY,
+        title:'Return to the delivery car',detail:step.text};
     const target=stopAt(mission.locations[step.at]);
     return {target,title:step.title,detail:step.text,action:step.button,enabled:stationaryAt(target,5)};
   }

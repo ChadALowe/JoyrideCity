@@ -13,10 +13,12 @@ def unique_fields(pairs):
     return result
 
 
-def load_missions(directory, fleet_ids, career_source, wardrobe_source):
+def load_missions(directory, fleet_ids, career_source, wardrobe_source, crew_source):
     venue_source = career_source.split('const VENUES=')[1].split('const TRIALS=')[0]
     venues = set(re.findall(r"\bid:'([^']+)'", venue_source))
     route_source = career_source.split('const CAREER_ROUTES = [')[1].split('CAREER_ROUTES.push')[0]
+    crew_list = crew_source.split('const CREWS=[')[1].split('const GEAR=')[0]
+    contacts = venues | set(re.findall(r"\bid:'([^']+)'", crew_list))
     routes = set(re.findall(r"\bid:'([^']+)'", route_source))
     clothing = set(re.findall(r"\bid:'([^']+)'", wardrobe_source))
     calls = {'breakdown'}
@@ -53,7 +55,7 @@ def load_missions(directory, fleet_ids, career_source, wardrobe_source):
         check(type(m.get('repeatable', False)) is bool, 'repeatable must be true or false')
         offer = m.get('offer')
         check(isinstance(offer, dict), 'missing offer')
-        check(label(offer.get('at')) and offer['at'] in venues | {'dispatch'}, f'unknown offer location {offer.get("at")!r}')
+        check(label(offer.get('at')) and offer['at'] in contacts | {'dispatch'}, f'unknown offer location {offer.get("at")!r}')
         check(label(offer.get('button')), 'missing offer button')
         check(offer.get('after') in (None, 'recovery', 'delivery', 'taxi', 'chapter'), 'unknown unlock stage')
         if offer['at'] != 'dispatch':
@@ -96,8 +98,10 @@ def load_missions(directory, fleet_ids, career_source, wardrobe_source):
                 check(type(passenger.get('variant', 0)) is int and 0 <= passenger.get('variant', 0) < 4,
                       f'{sid}: invalid passenger paint variant')
             if kind in ('drive', 'recover', 'talk'):
-                allowed = venues if kind == 'talk' else locations
+                allowed = contacts if kind == 'talk' else locations
                 check(label(step.get('at')) and step['at'] in allowed, f'{sid}: unknown location {step.get("at")!r}')
+            if kind == 'drive' and 'vehicle' in step:
+                check(label(step['vehicle']) and step['vehicle'] in fleet_ids, f'{sid}: unknown delivery vehicle')
             if kind == 'recover':
                 reserve(step.get('call'), calls, 'recovery call')
                 check(label(step.get('car')) and step['car'] in fleet_ids, f'{sid}: unknown recovery vehicle')
@@ -146,4 +150,26 @@ def load_missions(directory, fleet_ids, career_source, wardrobe_source):
         visit(m['start'])
         check(set(steps) == visited, f'unreachable steps: {", ".join(sorted(set(steps) - visited))}')
         result.append(m)
+    lookup = {mission['id']: mission for mission in result}
+    deps = {}
+    for mission in result:
+        requires = mission['offer'].get('requires')
+        if requires is None:
+            continue
+        if not isinstance(requires, dict) or not all(isinstance(requires.get(k), str) for k in ('mission', 'choice', 'option')):
+            raise ValueError(f'{mission["id"]}: requires a mission, choice and option')
+        prior = lookup.get(requires['mission'])
+        choice = prior and prior['steps'].get(requires['choice'])
+        if not choice or choice['type'] != 'choice' or prior.get('repeatable') or not any(
+            option['id'] == requires['option'] for option in choice['options']
+        ):
+            raise ValueError(f'{mission["id"]}: unknown prerequisite outcome {requires}')
+        deps[mission['id']] = prior['id']
+    for mission_id in deps:
+        seen, current = set(), mission_id
+        while current in deps:
+            if current in seen:
+                raise ValueError(f'{mission_id}: circular mission prerequisite')
+            seen.add(current)
+            current = deps[current]
     return result

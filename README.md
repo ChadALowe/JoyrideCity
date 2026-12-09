@@ -65,3 +65,9 @@ Talk to Kit of the Canal Rooks or Red of the Foundry Rats and choose **Browse ma
 ### Toll End Safehouse
 
 Find **Toll End Safehouse** on the map. Enter on foot with **F** or **Enter**, then use the desk to save, rest or change into clothes you own. The stash holds **48 units** and your bag still holds **12**. Police stops take only what you carry. **Save game** sets a home checkpoint in this browser. Vehicle jobs keep their own restart checkpoints and take priority when you reload.
+
+### Crossing the Canal
+
+Finish the opening career chapter and find **Kit at the Canal Rooks’ towpath post**. Recover the estate to Fleet Depot, decide who should get it, and make the handoff. Your choice determines the repeatable work you can take afterwards. The chapter can be completed without fighting.
+
+Press **L** or tap **Log** to check your current objective and completed story choices. You can also open the journal from the safehouse desk. **B** or **Map** opens the town map, with a legend for jobs, crew contacts, shops, the depot, and home.

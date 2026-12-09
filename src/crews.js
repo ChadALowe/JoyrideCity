@@ -92,6 +92,7 @@ function showCrew(crew){
   const data=crewKey();
   careerRow(`${crew.lead} · ${crew.area}`,data.group===crew.id ?
     `Your crew · ${data.rep[crew.id]} rep` : 'Pick a side to unlock crew work and equipment.');
+  addMissionsAtContact(crew);
   const hot=report?.state==='pursuit';
   const market=careerButton(careerRow('Street market',hot?'The contact is closed during a pursuit.':'Trade contraband with this contact. No allegiance required.'),
     'Browse market',()=>showStreetMarket(crew),hot);
@@ -165,7 +166,7 @@ function crewJobInfo(){
   return {target,title:`Turf challenge · ${fighters.length} left`,detail:`${target.area} · Get out and use Attack or Z. Walls block shots.`};
 }
 function handleCrewJob(){ return crewContractActive(); }
-function addCrewMapPins(mark){ for(const crew of CREWS) mark(crew,crew.name,`#${crew.color.toString(16)}`); }
+function addCrewMapPins(mark){ for(const crew of CREWS) mark(crew,crew.name,'crew'); }
 
 function startGearReload(weapon){
   if (!weapon.magazine || reloadGear) return;

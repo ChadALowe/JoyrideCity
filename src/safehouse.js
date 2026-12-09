@@ -52,13 +52,14 @@ function restAtSafehouse(){
 }
 function showSafehouse(updated=null){
   if(!atSafehouse() || !careerModal('Toll End Safehouse','safehouse')) return;
-  const menu=careerRow('Home',wardrobe.career.job || wardrobe.recovery.phase
+  const menu=careerRow('Home',wardrobe.career.job || wardrobe.recovery.phase || currentDeliveryVehicle()
     ? 'Saving keeps your job checkpoint. It takes priority when you reload.'
     : 'Save here to return to this room on your next visit.');
   menu.classList.add('safehouseActions');
   careerButton(menu,'Save game',saveAtSafehouse,!!trial);
   careerButton(menu,'Rest',restAtSafehouse,!!trial);
   careerButton(menu,'Wardrobe',showSafehouseWardrobe);
+  careerButton(menu,'Journal',toggleJournal);
   if(trial) careerRow('Time trial active','Finish or cancel the trial before resting or setting a home checkpoint.');
   careerRow(`Stash ${stashCount()}/${SAFEHOUSE_CAPACITY} · Bag ${marketCargoCount()}/${MARKET_LIMIT}`,
     'Stored goods stay here when you travel. Police confiscate only what you carry.');
