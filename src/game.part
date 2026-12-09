@@ -1308,7 +1308,7 @@ function frame(){
   trialUpdate(focus,dt);
   updatePolice(focus,dt);
   updateStreetEvents(dt,focus);
-  updateRecoveryHud(focus,performance.now());
+  updateRecoveryHud(focus);
   if (careerView==='map') drawCareerMap();
   const sn = inShop?(venueInside?.name ?? 'THREADS CLOTHING'):streetAt(focus.x, focus.z); if (sn !== st.street){ st.street = sn; streetEl.textContent = sn.toUpperCase(); }
   const dt2 = onFoot ? '' : dmgText(); if (dt2 !== st.hud){ st.hud = dt2; dmgEl.textContent = dt2 || 'DMG'; dmgEl.classList.toggle('bad', !!active && active.damage > 0.6); }

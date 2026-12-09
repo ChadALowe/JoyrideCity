@@ -11,6 +11,14 @@ const dispatchBtn = document.getElementById('dispatchBtn');
 const jobCard = document.getElementById('recoveryJob');
 const jobTitle = document.getElementById('jobTitle');
 const jobDetail = document.getElementById('jobDetail');
+const jobDetailsBtn = document.getElementById('jobDetailsBtn');
+const jobDetailsPanel = document.getElementById('jobDetailsPanel');
+function setJobDetails(open){
+  jobDetailsPanel.hidden = !open;
+  jobDetailsBtn.setAttribute('aria-expanded',String(open));
+  jobDetailsBtn.textContent = open ? 'Less' : 'Details';
+}
+jobDetailsBtn.addEventListener('click',()=>setJobDetails(jobDetailsPanel.hidden));
 const jobAction = document.getElementById('jobAction');
 const cancelJob = document.getElementById('cancelJob');
 const jobDirection = document.getElementById('jobDirection');
@@ -21,11 +29,10 @@ let dispatchOpen = false;
 let stranded = null, recoveryTruck = null, recoveryLoad = null, winch = null;
 
 const waypoint = new THREE.Group();
-const markerMat = new THREE.MeshBasicMaterial({color:0xffc96b, depthWrite:false, transparent:true, opacity:.87});
-const waypointRing = new THREE.Mesh(new THREE.RingGeometry(2.55,2.72,24).rotateX(-Math.PI/2),markerMat);
+// Keep the objective on the ground so it can't cover the car or nearby traffic.
+const markerMat = new THREE.MeshBasicMaterial({color:0xffc96b, depthWrite:false, transparent:true, opacity:.74});
+const waypointRing = new THREE.Mesh(new THREE.RingGeometry(1.05,1.24,24).rotateX(-Math.PI/2),markerMat);
 waypoint.add(waypointRing);
-const waypointArrow = new THREE.Mesh(new THREE.ConeGeometry(.38,.7,4).rotateX(Math.PI),markerMat);
-waypoint.add(waypointArrow);
 scene.add(waypoint);
 waypoint.visible = false;
 
@@ -283,7 +290,7 @@ cancelJob.addEventListener('click',()=>{
 repairBtn.addEventListener('click',repairAtRecovery);
 
 const hudText = (element,text) => { if (element.textContent!==text) element.textContent=text; };
-function updateRecoveryHud(focus,now){
+function updateRecoveryHud(focus){
   const {phase,completed} = wardrobe.recovery;
   const call = recoveryCall();
   const carrying = phase==='loaded';
@@ -293,6 +300,7 @@ function updateRecoveryHud(focus,now){
   const info = !phase && careerJobInfo(focus);
   service.hidden = inShop || garageVisible() || !!careerView;
   jobCard.hidden = !info && !phase;
+  if (jobCard.hidden && !jobDetailsPanel.hidden) setJobDetails(false);
   dispatchBtn.hidden = !!phase || !!info;
   dispatchBtn.setAttribute('aria-expanded',String(!jobCard.hidden));
   cancelJob.hidden = (!phase && !info) || !!winch;
@@ -330,14 +338,16 @@ function updateRecoveryHud(focus,now){
     detail = `${streetAt(call.x,call.z)} · Line up the rear of the truck with the car and stop.`;
     action = 'Winch car'; enabled = stationaryAt(target,9.3);
   }
-  hudText(jobTitle,title);
+  const nearby = target && distanceTo(focus,target)<10;
+  const summary = action && nearby && !enabled ? `Stop nearby · ${title}` : title;
+  hudText(jobTitle,summary);
   hudText(jobDetail,detail);
-  jobAction.hidden = !action;
+  jobAction.hidden = !action || !enabled;
   jobAction.disabled = !enabled;
   if (action) hudText(jobAction,action);
   careerWaypoint = target;
   jobDirection.hidden = !target;
-  waypoint.visible = !!target && !inShop;
+  waypoint.visible = !!target && !service.hidden;
   if (!target) return;
   const next = turnStep(focus,target);
   const dx = next.x-focus.x, dz = next.z-focus.z;
@@ -345,7 +355,5 @@ function updateRecoveryHud(focus,now){
   const direction = Math.atan2(dx*cR.x+dz*cR.z,dx*cU.x+dz*cU.z);
   jobDirection.firstElementChild.style.transform = `rotate(${direction}rad)`;
   hudText(jobDirection.lastElementChild,next===target ? `${Math.round(distance)} m` : `Turn ${Math.round(distanceTo(focus,next))} m`);
-  waypoint.position.set(target.x,hgt(target.x,target.z)+.025,target.z);
-  waypointArrow.position.y = (target===RECOVERY_BAY ? 1.2 : 2.35)+Math.sin(now/240)*.18;
-  waypointArrow.rotation.y = now/500;
+  waypoint.position.set(target.x,hgt(target.x,target.z)+.045,target.z);
 }

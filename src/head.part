@@ -25,9 +25,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fc4e8;touch-action:n
 #horn{position:fixed;right:calc(24px + 96px + 14px + env(safe-area-inset-right));bottom:calc(24px + 86px + 12px + env(safe-area-inset-bottom));width:58px;height:58px;background:#f2c230;z-index:5}
 .chip{background:var(--ui);border:2px solid var(--ui-b);padding:8px 10px;border-radius:6px;color:var(--txt);font:inherit;text-shadow:1px 1px 0 #000}
 button.chip{cursor:pointer}
-#toast{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%) scale(0);font-size:22px;color:#ffd34d;text-shadow:3px 3px 0 #a0261b,-1px -1px 0 #000;z-index:6;pointer-events:none;opacity:0}
-#toast.pop{animation:pop 1.6s steps(8) forwards}
-@keyframes pop{0%{transform:translate(-50%,-50%) scale(.4);opacity:1}15%{transform:translate(-50%,-50%) scale(1.15)}25%,80%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-60%) scale(1);opacity:0}}
+#toast{position:fixed;left:50%;top:calc(75px + env(safe-area-inset-top));transform:translateX(-50%);max-width:min(70vw,360px);padding:5px 7px;background:#17292ee8;border:1px solid #b9955e;color:#ffdc92;font-size:9px;line-height:1.45;text-align:center;z-index:6;pointer-events:none;opacity:0}
+#toast.pop{animation:pop 1.5s steps(6) forwards}
+@keyframes pop{0%,78%{opacity:1}100%{opacity:0}}
 @media (max-height:420px){.hud{font-size:8px;gap:6px}.chip{padding:6px 8px}#hudL2{top:calc(44px + env(safe-area-inset-top))}}
 </style>
 <canvas id="c"></canvas>
@@ -133,20 +133,22 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
   </section>
 </div>
 <style>
-#recoveryHud{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(425px,calc(100vw - 370px));display:grid;gap:6px;z-index:7;pointer-events:none;font-size:8px;line-height:1.65}
+#recoveryHud{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(385px,calc(100vw - 360px));display:grid;gap:4px;z-index:7;pointer-events:none;font-size:8px;line-height:1.45}
 #recoveryHud [hidden],#recoveryHud[hidden]{display:none}
-#recoveryBar{display:flex;justify-content:center;align-items:center;gap:8px}
-#recoveryCash,#timeHud{color:#ffe0a0;background:#17292e;border:2px solid #7f8e82;padding:5px 8px}
-#recoveryHud button{pointer-events:auto;cursor:pointer;color:#fdf0d2;background:#2e4249;border:2px solid #7e948e;padding:7px;font:inherit;line-height:1.4}
-#recoveryHud button:disabled{opacity:.64;cursor:default}
-#recoveryJob{background:#17292ef2;border:2px solid #ce9e57;box-shadow:3px 3px 0 #10171899;padding:8px}
-#jobTitle{color:#ffe0a0;font-size:9px}
-#jobDetail{margin-top:4px}
-#jobActions{display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap}
-#recoveryHud #jobAction:not(:disabled){background:#eabb70;color:#232824;border-color:#ffe0a0}
-#jobDirection{margin-left:auto;display:flex;align-items:center;gap:4px;color:#ffe0a0;white-space:nowrap}
-#jobDirection span:first-child{display:inline-block;font: bold 17px monospace}
-@media(max-width:760px){#recoveryHud{width:min(285px,calc(100vw - 240px));font-size:7px;bottom:calc(10px + env(safe-area-inset-bottom))}#jobTitle{font-size:8px}#recoveryJob{padding:6px}}
+#recoveryBar{display:flex;justify-content:center;align-items:center;gap:5px;flex-wrap:wrap}
+#recoveryCash,#timeHud{color:#ffe0a0;background:#17292e;border:1px solid #7f8e82;padding:4px 6px}
+#recoveryHud button{pointer-events:auto;cursor:pointer;color:#fdf0d2;background:#2e4249;border:1px solid #7e948e;padding:5px 6px;min-height:25px;font:inherit;line-height:1.4}
+#recoveryJob{background:#17292ee8;border:1px solid #ce9e57;padding:3px 5px}
+#jobSummary{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px}
+#jobTitle{color:#ffe0a0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#jobDetail{margin:2px 0;color:#f1e5d1}
+#jobDetailsPanel{padding:4px 0;border-bottom:1px solid #5e6d63;margin-bottom:3px}
+#jobActions{display:flex;justify-content:center;margin-top:3px}
+#jobActions:has(#jobAction[hidden]){display:none}
+#recoveryHud #jobAction{background:#eabb70;color:#232824;border-color:#ffe0a0}
+#jobDirection{display:flex;align-items:center;gap:4px;color:#ffe0a0;white-space:nowrap}
+#jobDirection span:first-child{display:inline-block;font:bold 14px monospace}
+@media(max-width:760px){#recoveryHud{width:min(285px,calc(100vw - 285px));font-size:7px;bottom:calc(7px + env(safe-area-inset-bottom))}}
 </style>
 <style>
 #policeHud{position:fixed;top:calc(49px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:7;background:#222e43;border:2px solid #90a7d7;padding:7px;font-size:8px;color:#e2eaff;display:flex;gap:7px;align-items:center}
@@ -156,9 +158,13 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
 <div id="policeHud" hidden><span id="policeStatus" aria-live="polite"></span><button id="policeSettle" hidden>Pull over · X</button></div>
 <div id="recoveryHud" hidden>
   <div id="recoveryJob" hidden>
-    <div id="jobTitle" aria-live="polite"></div>
-    <div id="jobDetail"></div>
-    <div id="jobActions"><button id="jobAction"></button><button id="cancelJob">Cancel</button><span id="jobDirection" hidden><span aria-hidden="true">↑</span><span></span></span></div>
+    <div id="jobDetailsPanel" hidden><div id="jobDetail"></div><button id="cancelJob">Cancel job</button></div>
+    <div id="jobSummary">
+      <div id="jobTitle" aria-live="polite"></div>
+      <span id="jobDirection" hidden><span aria-hidden="true">↑</span><span></span></span>
+      <button id="jobDetailsBtn" aria-expanded="false" aria-controls="jobDetailsPanel">Details</button>
+    </div>
+    <div id="jobActions"><button id="jobAction" hidden></button></div>
   </div>
   <div id="recoveryBar"><button id="careerMapBtn" aria-keyshortcuts="B">Map · B</button><button id="dispatchBtn" aria-keyshortcuts="J" aria-controls="recoveryJob" aria-expanded="false">Jobs · J</button><span id="recoveryCash"></span><span id="timeHud"></span><button id="repairBtn" hidden>Repair · £25</button></div>
 </div>
