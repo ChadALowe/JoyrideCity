@@ -4942,7 +4942,12 @@ function makeCityTile(tile){
     box(lx+ox*.5,y+4,lz+oz*.5,vertical?.65:.18,.13,vertical?.18:.65,0x495153);
     lights.box(lx+ox,y+3.94,lz+oz,.32,.09,.26,0xffdda0);
   }
-  if(scenery.p.length) objects.add(scenery.mesh(buildingMat));
+  if(scenery.p.length){
+    const mesh=scenery.mesh(buildingMat);
+    // Match Tipton's buildings: keep street shadows and avoid self-shadow patterns on flat walls.
+    mesh.receiveShadow=false;
+    objects.add(mesh);
+  }
   if(lights.p.length) objects.add(lights.mesh(expansionLampMat,false));
   return {ground,objects,solids,bodies:[],map,emissiveMap};
 }
