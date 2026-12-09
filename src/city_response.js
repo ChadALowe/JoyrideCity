@@ -38,7 +38,8 @@ function startPatrol(focus){
 function movePatrol(target,dt){
   const next=turnStep(patrol,target), dx=next.x-patrol.x,dz=next.z-patrol.z;
   const d=Math.hypot(dx,dz);
-  const pace=d<2 ? 0 : Math.min(d,(report.state==='pursuit'?13:8)*dt);
+  const nearPlayer=report.state==='pursuit' && distanceTo(patrol,target)<5.8;
+  const pace=nearPlayer || d<2 ? 0 : Math.min(d,(report.state==='pursuit'?13:8)*dt);
   if (pace){
     patrol.x+=dx/d*pace; patrol.z+=dz/d*pace;
     patrol.hd=Math.atan2(dx,dz);
@@ -87,11 +88,15 @@ function updatePolice(focus,dt){
 }
 
 const STREET_EVENTS=[
-  {id:'breakdown',name:'Park Lane breakdown',x:32,z:25.9,car:'hatch',hd:Math.PI/2,pay:42},
+  {id:'breakdown',name:'Park Lane breakdown',x:32,z:25.9,car:'hatch',hd:Math.PI/2,pay:95},
   {id:'blocked',name:'Blocked lane',x:51.8,z:-4,pay:50},
   {id:'spill',name:'Delivery spill',x:65,z:79.8,pay:58},
 ];
 let streetEvent=null, streetEventNext=42, eventSequence=0;
+function streetRecoveryCall(){
+  const e=STREET_EVENTS[0];
+  return {x:e.x,z:e.z,heading:e.hd,car:e.car,variant:0,pay:e.pay};
+}
 function eventJob(){ return STREET_EVENTS.find(event=>event.id===wardrobe.career.event); }
 function makeStreetEvent(event){
   const model=new THREE.Group();
@@ -123,7 +128,7 @@ function updateStreetEvents(dt,focus){
     if (!eventJob() && (streetEvent.life-=dt)<=0) clearStreetEvent();
     return;
   }
-  if ((streetEventNext-=dt)>0 && !eventJob()) return;
+  if (wardrobe.recovery.event || ((streetEventNext-=dt)>0 && !eventJob())) return;
   const e=eventJob() ?? STREET_EVENTS[eventSequence++%STREET_EVENTS.length];
   if (!eventJob() && distanceTo(focus,e)<17){ streetEventNext=5; return; }
   makeStreetEvent(e);
@@ -139,7 +144,15 @@ function appendStreetDispatch(){
   const e=streetEvent.event;
   careerButton(careerRow(e.name,`Roadside assistance · £${e.pay}`),'Respond',()=>{
     if (wardrobe.career.job || wardrobe.recovery.phase || extraJobActive()) return;
-    wardrobe.career.event=e.id; saveWardrobe(); closeCareerPanel();
+    if (e.car){
+      wardrobe.recovery.event=e.id;
+      clearStreetEvent();
+      setRecoveryPhase('garage');
+    } else {
+      wardrobe.career.event=e.id;
+      saveWardrobe();
+    }
+    closeCareerPanel();
   });
 }
 function eventJobInfo(){

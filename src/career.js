@@ -14,6 +14,7 @@ function loadCareer(saved){
     selected:Object.hasOwn(cars,saved?.selected) ? saved.selected : 'pickup',
     job:validJob ? {id:job.id,stage:job.stage,checkpoint} : null,
     event:['breakdown','blocked','spill'].includes(saved?.event) && !validJob ? saved.event : null,
+    locals:Array.isArray(saved?.locals) ? [...new Set(saved.locals.filter(id=>CAREER_ROUTES.some(r=>r.contact && r.id===id)))] : [],
     best: saved?.best && typeof saved.best==='object' ? saved.best : {} };
 }
 function fleetIndex(id,variant=0){ return FLEET.findIndex(spec=>spec.id===id)*4+variant; }
@@ -70,6 +71,7 @@ function showCareerDispatch(){
     });
   }
   for (const route of CAREER_ROUTES){
+    if (route.contact) continue;
     if (step!==route.kind && step!=='complete') continue;
     if (step!=='complete' && CAREER_ROUTES.find(r=>r.kind===step)!==route) continue;
     careerButton(careerRow(route.name,`${streetAt(...route.drop)} · £${route.pay}`),'Accept job',()=>acceptCareerJob(route));
@@ -85,11 +87,15 @@ function handleJobs(){
   else if (!handleExtraJob()) showCareerDispatch();
 }
 function acceptCareerJob(route){
-  if (wardrobe.recovery.phase || wardrobe.career.job || extraJobActive()) return;
+  if (wardrobe.recovery.phase || wardrobe.career.job || extraJobActive()) return false;
   wardrobe.career.job = {id:route.id,stage:'collect',checkpoint:null};
-  saveWardrobe(); closeCareerPanel();
+  saveWardrobe(); closeCareerPanel(); return true;
 }
-function careerSpawnLoaner(route,checkpoint={x:RECOVERY_BAY.x,z:RECOVERY_BAY.z-10,hd:Math.PI/2}){
+function careerSpawnLoaner(route,checkpoint){
+  if (!checkpoint){
+    const pads=[-10,-15,-20,-25].map(z=>({x:RECOVERY_BAY.x,z:RECOVERY_BAY.z+z,hd:Math.PI/2}));
+    checkpoint=pads.find(p=>vehicles.every(e=>distanceTo(vehPos(e),p)>4)) ?? pads.at(-1);
+  }
   if (onFoot) phys.world.removeBody(walker.body);
   const idx = fleetIndex(route.truck);
   careerLoaner = spawnEntity(idx,checkpoint.x,checkpoint.z,checkpoint.hd);
@@ -100,7 +106,6 @@ function careerSpawnLoaner(route,checkpoint={x:RECOVERY_BAY.x,z:RECOVERY_BAY.z-1
 }
 function clearCareerCargo(){
   if (!careerCargo) return;
-  careerCargo.traverse(o=>{ if (o.userData.careerBox) o.geometry.dispose(); });
   careerCargo.removeFromParent(); careerCargo=null;
 }
 function updateCareerCargo(route,job){
@@ -137,6 +142,7 @@ function careerJobAction(){
   } else {
     wardrobe.credits += route.pay;
     wardrobe.career[route.kind==='taxi' ? 'fares' : 'deliveries']++;
+    if (route.contact && !wardrobe.career.locals.includes(route.id)) wardrobe.career.locals.push(route.id);
     wardrobe.career.job=null; clearCareerCargo(); saveWardrobe();
     toast(`JOB COMPLETE · +£${route.pay}`);
   }
@@ -157,8 +163,9 @@ function careerJobInfo(focus){
     enabled:stationaryAt(target,4.5)};
 }
 
-function showMyGarage(){
-  if (inShop || !careerModal('My Garage','cars')) return;
+function showMyGarage(showroom=false){
+  const inside=showroom===true && venueInside?.id==='workshop';
+  if ((inShop && !inside) || !careerModal(inside?'Vehicle showroom':'My Garage','cars')) return;
   careerRow(`£${wardrobe.credits} · ${careerJobCount()} jobs completed`,'Buy and repaint at Fleet Depot. Your personal car is available from anywhere.');
   for (const offer of CAREER_VEHICLES){
     const spec = FLEET[fleetIndex(offer.id)>>2], variant = wardrobe.career.cars[offer.id];
@@ -171,7 +178,7 @@ function showMyGarage(){
         closeCareerPanel();
         wardrobe.career.selected=offer.id; saveWardrobe();
         selectVehicle(fleetIndex(offer.id,variant),offer.id);
-      },jobBlocksSwap(false));
+      },inside || jobBlocksSwap(false));
       careerButton(row,'Next paint · £20',()=>{
         if (wardrobe.credits<20 || !atCareerShop()) return;
         wardrobe.credits-=20;
@@ -186,9 +193,9 @@ function showMyGarage(){
       saveWardrobe(); showMyGarage();
     },!atCareerShop() || wardrobe.credits<offer.price || careerJobCount()<offer.jobs);
   }
-  careerButton(careerContent,'Free Drive',()=>{ closeCareerPanel(); openGarage(); });
+  if (!inside) careerButton(careerContent,'Free Drive',()=>{ closeCareerPanel(); openGarage(); });
 }
-function atCareerShop(){ return distanceTo(careerFocus(),RECOVERY_BAY)<12; }
+function atCareerShop(){ return venueInside?.id==='workshop' || distanceTo(careerFocus(),RECOVERY_BAY)<12; }
 function repaintPersonalVehicle(entity,variant){
   const type=entity.idx>>2;
   entity.idx=type*4+variant; curIdx=entity.idx;
@@ -200,12 +207,56 @@ function jobBlocksSwap(show=true){
   if (blocked && show) toast('FINISH OR CANCEL THE JOB FIRST');
   return blocked;
 }
+// Route along the existing street grid and the depot access road.
+const navNodes=[], navEdges=[];
+{
+  const rows=[...ZS,0].sort((a,b)=>a-b);
+  for(const z of rows) for(const x of XS) navNodes.push({x,z});
+  function edge(a,b){ navEdges.push({a,b,length:distanceTo(navNodes[a],navNodes[b])}); }
+  for(let j=0;j<rows.length;j++) for(let i=0;i<XS.length;i++){
+    const n=j*XS.length+i;
+    if(j) edge(n-XS.length,n);
+    if(i && rows[j]!==0) edge(n-1,n);
+  }
+  navNodes.push(RECOVERY_BAY);
+  edge(rows.indexOf(0)*XS.length,navNodes.length-1);
+}
+function roadSnap(point){
+  let best=null;
+  for(const edge of navEdges){
+    const a=navNodes[edge.a], b=navNodes[edge.b], dx=b.x-a.x,dz=b.z-a.z;
+    const t=THREE.MathUtils.clamp(((point.x-a.x)*dx+(point.z-a.z)*dz)/(edge.length**2),0,1);
+    const snap={x:a.x+t*dx,z:a.z+t*dz}, gap=distanceTo(point,snap);
+    if(!best || gap<best.gap) best={edge,snap,gap,t};
+  }
+  return best;
+}
+function roadRoute(point,target){
+  if(distanceTo(point,target)<9) return [target];
+  const from=roadSnap(point), to=roadSnap(target);
+  if(from.edge===to.edge) return [from.snap,to.snap,target];
+  const cost=navNodes.map(()=>Infinity), prev=navNodes.map(()=>-1), done = new Set();
+  cost[from.edge.a]=from.edge.length*from.t;
+  cost[from.edge.b]=from.edge.length*(1-from.t);
+  while(done.size<navNodes.length){
+    let next=-1;
+    for(let j=0;j<cost.length;j++) if(!done.has(j) && (next<0 || cost[j]<cost[next])) next=j;
+    done.add(next);
+    for(const e of navEdges){
+      const other=e.a===next?e.b:e.b===next?e.a:-1;
+      if(other>=0 && cost[next]+e.length<cost[other]){
+        cost[other]=cost[next]+e.length;prev[other]=next;
+      }
+    }
+  }
+  const {a,b,length}=to.edge;
+  let n=cost[a]+length*to.t<cost[b]+length*(1-to.t)?a:b;
+  const path=[];
+  while(n>=0){path.unshift(navNodes[n]);n=prev[n];}
+  return [from.snap,...path,to.snap,target];
+}
 function turnStep(point,target){
-  const nearest = (p,axis,key) => axis.reduce((best,n)=>Math.abs(n-p[key])<Math.abs(best-p[key])?n:best,axis[0]);
-  const x=nearest(target,XS,'x'), z=nearest(target,ZS,'z');
-  if (Math.abs(point.x-target.x)<7 || Math.abs(point.z-target.z)<7 || distanceTo(point,target)<14) return target;
-  const vertical = Math.abs(point.x-nearest(point,XS,'x'))<=Math.abs(point.z-nearest(point,ZS,'z'));
-  return vertical ? {x:nearest(point,XS,'x'),z} : {x,z:nearest(point,ZS,'z')};
+  return roadRoute(point,target).find(p=>distanceTo(point,p)>6) ?? target;
 }
 function toggleCareerMap(){
   if (careerView==='map'){ closeCareerPanel(); return; }
@@ -229,14 +280,10 @@ function drawCareerMap(){
     ctx.fillRect(x-3,y-3,6,6); ctx.font='12px monospace'; ctx.fillText(label,x+7,y+4);
   }
   if (target){
-    const next=turnStep(p,target);
     ctx.strokeStyle='#ffce76'; ctx.lineWidth=2; ctx.beginPath();
-    ctx.moveTo(X(p.x),Z(p.z)); ctx.lineTo(X(next.x),Z(next.z));
-    if (next!==target){
-      if (Math.abs(next.x-p.x)<Math.abs(next.z-p.z)) ctx.lineTo(X(target.x),Z(next.z));
-      else ctx.lineTo(X(next.x),Z(target.z));
-    }
-    ctx.lineTo(X(target.x),Z(target.z)); ctx.stroke();
+    ctx.moveTo(X(p.x),Z(p.z));
+    for(const step of roadRoute(p,target)) ctx.lineTo(X(step.x),Z(step.z));
+    ctx.stroke();
     mark(target,'Objective','#ffce76');
   }
   mark(RECOVERY_BAY,'Fleet Depot','#fff0c5');
@@ -247,9 +294,9 @@ function drawCareerMap(){
 let careerWaypoint=null;
 
 // Extension hooks for district activities.
-function appendExtraDispatch(){ appendStreetDispatch(); }
-function handleExtraJob(){ return finishEventJob(); }
-function extraJobActive(){ return !!eventJob(); }
-function extraJobInfo(){ return eventJobInfo(); }
-function cancelExtraJob(){ cancelEventJob(); }
-function mapExtraPlaces(mark){ if(streetEvent) mark(streetEvent.event,'Incident','#ffc770'); }
+function appendExtraDispatch(){ appendStreetDispatch(); addTrialsToDispatch(); }
+function handleExtraJob(){ return finishEventJob() || handleTrial(); }
+function extraJobActive(){ return !!eventJob() || !!trial; }
+function extraJobInfo(){ return eventJobInfo() ?? currentTrialInfo(); }
+function cancelExtraJob(){ if(!cancelEventJob()) trial=null; }
+function mapExtraPlaces(mark){ if(streetEvent) mark(streetEvent.event,'Incident','#ffc770'); for(const venue of VENUES) if(venue.house) mark(venueDoor(venue),venue.name,'#ddc69b'); }

@@ -35,11 +35,11 @@ function restoreRecovery(saved){
   const stop = saved?.checkpoint;
   const checkpoint = phase==='loaded' && stop && [stop.x,stop.z,stop.hd].every(Number.isFinite) &&
     Math.abs(stop.x)<HALF-1 && Math.abs(stop.z)<HALF-1 ? {x:stop.x,z:stop.z,hd:stop.hd} : null;
-  return {completed, phase, checkpoint};
+  return {completed, phase, checkpoint, event:phase && saved?.event==='breakdown' ? saved.event : null};
 }
 
 function recoveryCall(){
-  return RECOVERY_CALLS[wardrobe.recovery.completed % RECOVERY_CALLS.length];
+  return wardrobe.recovery.event ? streetRecoveryCall() : RECOVERY_CALLS[wardrobe.recovery.completed % RECOVERY_CALLS.length];
 }
 function recoveryVehicleIndex(call){
   return FLEET.findIndex(spec=>spec.id===call.car)*4+call.variant;
@@ -47,6 +47,7 @@ function recoveryVehicleIndex(call){
 function setRecoveryPhase(phase,checkpoint=null){
   wardrobe.recovery.phase = phase;
   wardrobe.recovery.checkpoint = checkpoint;
+  if (!phase) wardrobe.recovery.event=null;
   saveWardrobe();
 }
 function distanceTo(point,target){ return Math.hypot(point.x-target.x,point.z-target.z); }
@@ -272,10 +273,6 @@ function repairAtRecovery(){
 }
 
 function garageVisible(){ return gEl.style.display==='flex'; }
-function toggleDispatch(){
-  if (!ready || inShop || garageVisible()) return;
-  dispatchOpen = !dispatchOpen;
-}
 dispatchBtn.addEventListener('click',handleJobs);
 jobAction.addEventListener('click',handleJobs);
 cancelJob.addEventListener('click',()=>{
@@ -347,7 +344,7 @@ function updateRecoveryHud(focus,now){
   const distance = distanceTo(focus,target);
   const direction = Math.atan2(dx*cR.x+dz*cR.z,dx*cU.x+dz*cU.z);
   jobDirection.firstElementChild.style.transform = `rotate(${direction}rad)`;
-  hudText(jobDirection.lastElementChild,`${Math.round(distance)} m`);
+  hudText(jobDirection.lastElementChild,next===target ? `${Math.round(distance)} m` : `Turn ${Math.round(distanceTo(focus,next))} m`);
   waypoint.position.set(target.x,hgt(target.x,target.z)+.025,target.z);
   waypointArrow.position.y = (target===RECOVERY_BAY ? 1.2 : 2.35)+Math.sin(now/240)*.18;
   waypointArrow.rotation.y = now/500;

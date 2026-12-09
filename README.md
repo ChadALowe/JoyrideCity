@@ -34,3 +34,7 @@ Start with the pickup in **My Garage**. Press **J** or visit Mags at the Fleet D
 ### Street activity
 
 A witnessed theft or serious collision can draw police attention. If the police lose sight of you, wait out the search. Stop close to the patrol and use **X** or **Pull over** to pay a fine. After the opening chapter, look in Dispatch for roadside incidents alongside the regular jobs.
+
+### Around town
+
+Visit Ravi at **Hurst Works** for a showroom and workshop runs, or Jo at **Canal Cup** for café work. Both are shown on the town map. Finish the opening chapter to unlock their jobs and the two timed checkpoint courses at Fleet Depot. Best times save in the browser. Street lamps come on in the evening and traffic thins out overnight.

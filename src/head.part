@@ -121,7 +121,7 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
 #wardrobeCard button:focus-visible{outline:2px solid #ffedbd;outline-offset:2px}
 @media(max-width:470px){#wardrobeCard{padding:9px}#fittingLayout{grid-template-columns:minmax(104px,1fr) minmax(130px,1.25fr);gap:6px}.shopItem,#shopClose,.shopBuy{padding:6px;font-size:8px}}
 </style>
-<div id="shopHud"><span>THREADS · CLOTHING</span><span id="shopBalance">£150</span></div>
+<div id="shopHud"><span id="shopHudLabel">THREADS · CLOTHING</span><span id="shopBalance">£150</span></div>
 <div id="shopHint">WALK TO A RACK · PRESS F TO BROWSE</div>
 <div id="shopOverlay" aria-hidden="true">
   <section id="wardrobeCard" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
@@ -136,7 +136,7 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
 #recoveryHud{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(425px,calc(100vw - 370px));display:grid;gap:6px;z-index:7;pointer-events:none;font-size:8px;line-height:1.65}
 #recoveryHud [hidden],#recoveryHud[hidden]{display:none}
 #recoveryBar{display:flex;justify-content:center;align-items:center;gap:8px}
-#recoveryCash{color:#ffe0a0;background:#17292e;border:2px solid #7f8e82;padding:5px 8px}
+#recoveryCash,#timeHud{color:#ffe0a0;background:#17292e;border:2px solid #7f8e82;padding:5px 8px}
 #recoveryHud button{pointer-events:auto;cursor:pointer;color:#fdf0d2;background:#2e4249;border:2px solid #7e948e;padding:7px;font:inherit;line-height:1.4}
 #recoveryHud button:disabled{opacity:.64;cursor:default}
 #recoveryJob{background:#17292ef2;border:2px solid #ce9e57;box-shadow:3px 3px 0 #10171899;padding:8px}
@@ -160,7 +160,7 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
     <div id="jobDetail"></div>
     <div id="jobActions"><button id="jobAction"></button><button id="cancelJob">Cancel</button><span id="jobDirection" hidden><span aria-hidden="true">↑</span><span></span></span></div>
   </div>
-  <div id="recoveryBar"><button id="careerMapBtn" aria-keyshortcuts="B">Map · B</button><button id="dispatchBtn" aria-keyshortcuts="J" aria-controls="recoveryJob" aria-expanded="false">Jobs · J</button><span id="recoveryCash"></span><button id="repairBtn" hidden>Repair · £25</button></div>
+  <div id="recoveryBar"><button id="careerMapBtn" aria-keyshortcuts="B">Map · B</button><button id="dispatchBtn" aria-keyshortcuts="J" aria-controls="recoveryJob" aria-expanded="false">Jobs · J</button><span id="recoveryCash"></span><span id="timeHud"></span><button id="repairBtn" hidden>Repair · £25</button></div>
 </div>
 <style>
 #careerPanel{position:fixed;inset:0;z-index:18;display:grid;place-items:center;background:#101915bd;touch-action:pan-y}

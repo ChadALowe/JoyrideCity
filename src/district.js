@@ -1,0 +1,194 @@
+let venueInside=null, trial=null, dayClock=.28;
+const shopHudLabel = document.getElementById('shopHudLabel');
+const baseSky = new THREE.Color(0x8fc4e8);
+const nightSky = new THREE.Color(0x17283e);
+
+function prepareVenueSites(){
+  const works=Lo.houses.find(h=>h.kind==='shed' && h.f===3);
+  const cafe=Lo.houses.find(h=>h.kind==='house' && h.f===1 && h.z>58 && h.x>15);
+  for(const venue of VENUES){
+    const house=venue.id==='workshop'?works:cafe;
+    if (!house) continue;
+    house.venue=venue;
+    venue.house=house;
+  }
+}
+function buildVenueSigns(){
+  const mags=makeOutfitRig();
+  fitOutfit(mags,{jeans:'starter-jeans',tops:'top-olive',shoes:'starter-shoes'});
+  mags.g.position.set(CAREER_DESK.x,0,CAREER_DESK.z+.65);mags.g.rotation.y=Math.PI;
+  scene.add(mags.g);
+  for(const venue of VENUES){
+    if(!venue.house) continue;
+    const {x,z,hd}=venueDoor(venue);
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(4.5,.78),new THREE.MeshBasicMaterial({map:canvasTex(256,44,ctx=>{
+      ctx.fillStyle='#243438';ctx.fillRect(0,0,256,44);ctx.fillStyle='#f6d69b';
+      ctx.font='bold 25px monospace';ctx.textAlign='center';ctx.fillText(venue.name.toUpperCase(),128,30);
+    })}));
+    sign.position.set(x-Math.sin(hd)*1.68,3.55,z-Math.cos(hd)*1.68);sign.rotation.y=hd;scene.add(sign);
+  }
+}
+function venueDoor(venue){
+  const h=venue.house, hd=ryOf(h.f), d=h.d/2+1.8;
+  return {x:h.x+Math.sin(hd)*d,z:h.z+Math.cos(hd)*d,hd};
+}
+function nearbyVenue(){
+  return VENUES.find(v=>v.house && distanceTo(venueDoor(v),walker.body.position)<2.8);
+}
+function venueEntry(){ return venueInside ? {x:venueInside.ox,z:venueInside.oz-3.7} : shopEntry; }
+
+function buildVenueInteriors(){
+  for(const venue of VENUES){
+    const room=new THREE.Group(), cafe=venue.id==='cafe';
+    room.position.set(venue.ox,0,venue.oz);
+    const box=(x,y,z,w,h,d,color)=>wardrobePart(room,color,x,y,z,w,h,d);
+    const fixture=(x,z,w,h,d,color)=>{
+      box(x,h/2,z,w,h,d,color);
+      const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2))});
+      body.position.set(venue.ox+x,h/2,venue.oz+z);phys.world.addBody(body);
+    };
+    box(0,-.085,0,12,.17,9,cafe?0xb28a60:0x697a81);
+    for(let n=-5;n<=5;n++) box(n,.006,0,.028,.012,8.8,cafe?0x80593a:0x495960);
+    fixture(0,4.4,12,3.2,.2,0xd8d0b9);
+    fixture(5.9,0,.2,3.2,9,0xd8d0b9);
+    fixture(-5.9,0,.2,.3,9,0x344147);
+    fixture(0,-4.4,12,.3,.2,0x344147);
+    box(0,.46,4.25,11.8,.9,.06,venue.paint);
+    fixture(0,3.3,4.3,1.05,.86,venue.paint);
+    box(0,1.12,3.3,4.5,.13,1.02,cafe?0x674530:0x2b3840);
+    if(cafe){
+      for(const x of [-3.75,3.75]){
+        for(const z of [-1.7,1.2]){
+          fixture(x,z,1.38,.86,.96,0x6e513d);
+          for(const side of [-1,1]) box(x,.23,z+.86*side,1.13,.45,.43,0x9e5342);
+        }
+      }
+      box(1,1.32,3.25,.48,.36,.38,0x3d454a);
+      for(const x of [-.68,-.43,-.18]) box(x,1.22,3.12,.13,.15,.13,0xe8d7b7);
+    } else {
+      for(const x of [-4.4,4.4]){
+        fixture(x,2.35,1.65,1.2,1.15,0x3b595c);
+        for(const y of [.34,.68,1.02]) box(x,y,1.76,1.1,.075,.04,0xb4b7ae);
+      }
+      for(const [i,x] of [-3.7,3.7].entries()){
+        box(x,.012,-.5,2.7,.02,3.9,0x454c4c);
+        const idx=fleetIndex(i ? 'auditt' : 'mini',i);
+        const car=staticVehicle(idx>>2,idx&3);
+        car.position.set(x,.035,-.45);car.rotation.y=i ? -.10 : .10;
+        room.add(car);
+      }
+    }
+    const rig=makeOutfitRig();
+    fitOutfit(rig,{jeans:cafe?'denim-black':'starter-jeans',tops:cafe?'top-cream':'top-olive',shoes:'starter-shoes'});
+    rig.g.position.set(0,0,3.95);rig.g.rotation.y=Math.PI;room.add(rig.g);
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(4,.7),new THREE.MeshBasicMaterial({map:canvasTex(256,45,ctx=>{
+      ctx.fillStyle='#223638';ctx.fillRect(0,0,256,45);
+      ctx.fillStyle='#ffdda1';ctx.font='bold 25px monospace';ctx.textAlign='center';ctx.fillText(venue.name.toUpperCase(),128,31);
+    })}));
+    sign.position.set(0,2.62,4.26);sign.rotation.y=Math.PI;room.add(sign);
+    room.traverse(o=>o.layers.set(1));scene.add(room);
+  }
+}
+function enterVenue(venue){
+  venueInside=venue; inShop=true;
+  document.body.classList.add('shop');setShopLayers(1);
+  scene.background=shopBackground;
+  shopHudLabel.textContent=venue.name.toUpperCase();updateShopBalance();
+  const entry=venueEntry(); walker.body.position.set(entry.x,WR+.04,entry.z);
+  walker.body.velocity.setZero();walker.face=0;
+  camTarget.copy(walker.body.position);look.copy(walker.body.position);frustTarget=11.8;
+}
+function venueInteract(){
+  const v=venueInside, p=walker.body.position;
+  if(distanceTo(p,venueEntry())<2.15){ leaveClothingShop();return; }
+  if(distanceTo(p,{x:v.ox,z:v.oz+2})>2.4){ toast('WALK TO THE COUNTER'); return; }
+  if(!careerModal(v.name,'venue')) return;
+  careerRow(v.contact,v.id==='cafe' ? 'Morning. Fancy a run for the café?' : 'Welcome to Hurst Works. Need a motor or fancy a parts run?');
+  if(v.id==='workshop') careerButton(careerContent,'Vehicle showroom',()=>showMyGarage(true));
+  if(chapterStep()!=='complete'){
+    careerRow('Finish your first shifts','Mags at Fleet Depot will get you started.');
+    return;
+  }
+  for(const id of LOCAL_JOBS[v.id]){
+    const route=CAREER_ROUTES.find(r=>r.id===id);
+    const unlocked=id===LOCAL_JOBS[v.id][0] || wardrobe.career.locals.includes(LOCAL_JOBS[v.id][0]);
+    careerButton(careerRow(route.name,unlocked?`£${route.pay}`:'Complete the first local job to unlock.'),
+      'Accept job',()=>{
+        if(acceptCareerJob(route)) leaveClothingShop();
+      },!unlocked || !!wardrobe.career.job || !!wardrobe.recovery.phase || extraJobActive());
+  }
+}
+
+function addTrialsToDispatch(){
+  if(chapterStep()!=='complete') return;
+  for(const course of TRIALS){
+    const best=wardrobe.career.best[course.id];
+    const summary=Number.isFinite(best)?`Best time · ${best.toFixed(1)}s`:'Drive through each checkpoint in order.';
+    careerButton(careerRow(course.name,summary),'Enter time trial',()=>{
+      if(wardrobe.recovery.phase || wardrobe.career.job || extraJobActive()) return;
+      trial={course,index:0,started:false,time:0};closeCareerPanel();
+    });
+  }
+}
+function trialUpdate(focus,dt){
+  if(!trial || inShop || careerView) return;
+  if(trial.started) trial.time+=dt;
+  if(onFoot) return;
+  const target=trial.started ? stopAt(trial.course.gates[trial.index]) : RECOVERY_BAY;
+  if(!trial.started || distanceTo(focus,target)>6) return;
+  trial.index++;
+  if(trial.index<trial.course.gates.length) return;
+  const {id}=trial.course, old=wardrobe.career.best[id];
+  if(!Number.isFinite(old) || trial.time<old) wardrobe.career.best[id]=trial.time;
+  toast(`FINISH · ${trial.time.toFixed(1)}s`);trial=null;saveWardrobe();
+}
+
+function updateDistrictTime(dt){
+  const timeHud=document.getElementById('timeHud');
+  if (!inShop) dayClock=(dayClock+dt/300)%1;
+  const darkness=.5-.5*Math.cos((dayClock-.27)*Math.PI*2);
+  const minutes=Math.floor(dayClock*1440);
+  const time=`${String(Math.floor(minutes/60)).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}`;
+  hudText(timeHud,time);
+  if (inShop){hemi.intensity=1.5;sun.intensity=2.2;return;}
+  scene.background = cityBackground;
+  cityBackground.copy(baseSky).lerp(nightSky,darkness*.92);
+  hemi.intensity=1.5-.75*darkness;sun.intensity=2.2-1.85*darkness;
+  town.night=darkness>.68;
+  districtLamps.visible=town.night;
+}
+const districtLamps=new THREE.Group();
+districtLamps.add(new THREE.InstancedMesh(new THREE.SphereGeometry(.16,6,4),
+  new THREE.MeshBasicMaterial({color:0xffde8d}),Lo.lamps.length));
+{
+  const lamp = districtLamps.children[0], matrix = new THREE.Matrix4();
+  Lo.lamps.forEach((p,i)=>lamp.setMatrixAt(i,matrix.makeTranslation(p.x,5.1,p.z)));
+}
+districtLamps.visible=false;
+scene.add(districtLamps);
+let nextTrafficAdjust=0;
+function updateTrafficDensity(dt,focus){
+  if (inShop || (nextTrafficAdjust-=dt)>0) return;
+  const target=town.night ? 17 : 26;
+  if (town.cars.length===target) return;
+  nextTrafficAdjust=.7;
+  if (town.cars.length>target){
+    const distant=vehicles.find(e=>e.ai && distanceTo(e,focus)>47);
+    if (distant) destroyEntity(distant);
+  } else {
+    const added=town.spawnTraffic(focus);
+    if (added) addAIEntity(added);
+  }
+}
+function currentTrialInfo(){
+  if(!trial) return null;
+  if(!trial.started) return {target:RECOVERY_BAY,title:trial.course.name,detail:'Stop at Fleet Depot to start.',
+    action:'Start trial',enabled:stationaryAt(RECOVERY_BAY,8)};
+  return {target:stopAt(trial.course.gates[trial.index]),title:trial.course.name,
+    detail:`Checkpoint ${trial.index+1}/${trial.course.gates.length} · ${trial.time.toFixed(1)}s`};
+}
+function handleTrial(){
+  if (!trial) return false;
+  if(!trial.started && stationaryAt(RECOVERY_BAY,8)) trial.started=true;
+  return true;
+}

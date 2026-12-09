@@ -121,7 +121,7 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
 #wardrobeCard button:focus-visible{outline:2px solid #ffedbd;outline-offset:2px}
 @media(max-width:470px){#wardrobeCard{padding:9px}#fittingLayout{grid-template-columns:minmax(104px,1fr) minmax(130px,1.25fr);gap:6px}.shopItem,#shopClose,.shopBuy{padding:6px;font-size:8px}}
 </style>
-<div id="shopHud"><span>THREADS · CLOTHING</span><span id="shopBalance">£150</span></div>
+<div id="shopHud"><span id="shopHudLabel">THREADS · CLOTHING</span><span id="shopBalance">£150</span></div>
 <div id="shopHint">WALK TO A RACK · PRESS F TO BROWSE</div>
 <div id="shopOverlay" aria-hidden="true">
   <section id="wardrobeCard" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
@@ -136,7 +136,7 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
 #recoveryHud{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(425px,calc(100vw - 370px));display:grid;gap:6px;z-index:7;pointer-events:none;font-size:8px;line-height:1.65}
 #recoveryHud [hidden],#recoveryHud[hidden]{display:none}
 #recoveryBar{display:flex;justify-content:center;align-items:center;gap:8px}
-#recoveryCash{color:#ffe0a0;background:#17292e;border:2px solid #7f8e82;padding:5px 8px}
+#recoveryCash,#timeHud{color:#ffe0a0;background:#17292e;border:2px solid #7f8e82;padding:5px 8px}
 #recoveryHud button{pointer-events:auto;cursor:pointer;color:#fdf0d2;background:#2e4249;border:2px solid #7e948e;padding:7px;font:inherit;line-height:1.4}
 #recoveryHud button:disabled{opacity:.64;cursor:default}
 #recoveryJob{background:#17292ef2;border:2px solid #ce9e57;box-shadow:3px 3px 0 #10171899;padding:8px}
@@ -160,7 +160,7 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
     <div id="jobDetail"></div>
     <div id="jobActions"><button id="jobAction"></button><button id="cancelJob">Cancel</button><span id="jobDirection" hidden><span aria-hidden="true">↑</span><span></span></span></div>
   </div>
-  <div id="recoveryBar"><button id="careerMapBtn" aria-keyshortcuts="B">Map · B</button><button id="dispatchBtn" aria-keyshortcuts="J" aria-controls="recoveryJob" aria-expanded="false">Jobs · J</button><span id="recoveryCash"></span><button id="repairBtn" hidden>Repair · £25</button></div>
+  <div id="recoveryBar"><button id="careerMapBtn" aria-keyshortcuts="B">Map · B</button><button id="dispatchBtn" aria-keyshortcuts="J" aria-controls="recoveryJob" aria-expanded="false">Jobs · J</button><span id="recoveryCash"></span><span id="timeHud"></span><button id="repairBtn" hidden>Repair · £25</button></div>
 </div>
 <style>
 #careerPanel{position:fixed;inset:0;z-index:18;display:grid;place-items:center;background:#101915bd;touch-action:pan-y}
@@ -470,12 +470,12 @@ function makeTown(specs, nCars = 28, nPeds = 46, seed = 5) {
     if (!opts.length) return (din + 2) % 4; let s = 0; for (const o of opts) s += o[1]; let r = rnd() * s;
     for (const o of opts) { r -= o[1]; if (r <= 0) return o[0]; } return opts[0][0];
   }
-  function newCar() {
+  function newCar(away) {
     const t = pickType(), spec = specs[t], v = Math.floor(rnd() * 4);
     for (let tries = 0; tries < 60; tries++) {
       const i = Math.floor(rnd() * XS.length), j = Math.floor(rnd() * ZS.length), ar = armsOf(i, j), d = ar[Math.floor(rnd() * ar.length)];
       const piece = roadPiece(i, j, d), u = 6 + rnd() * Math.max(1, piece.len - 18), [x, z, hd] = atPiece(piece, u);
-      if (T.cars.some(c => Math.hypot(c.x - x, c.z - z) < 9)) continue;
+      if ((away && Math.hypot(away.x-x,away.z-z)<48) || T.cars.some(c => Math.hypot(c.x - x, c.z - z) < 9)) continue;
       const car = { id: T.nextId++, idx: t * 4 + v, L: spec.L, W: spec.W, x, z, hd, v: 0, vmax: (HEAVY.has(spec.id) ? 6.8 : 8.6) + rnd() * 1.8, piece, u, nextDir: pickDir(piece.ni, piece.nj, d), stuck: 0, ghost: 0, blocker: 0, _n: null, spin: 0 };
       T.cars.push(car); return car;
     }
@@ -591,6 +591,7 @@ function makeTown(specs, nCars = 28, nPeds = 46, seed = 5) {
   }
   function chooseEdgeNoCross(p) { const ws = pedNbrs(p.i, p.j, p.cx, p.cz).filter(o => o.type === 'walk'); if (!ws.length) { p.wait = 0; return; } p.edge = ws[0]; p.prev = null; const b = nodePos(...ws[0].to); p.b = b; p.len = Math.hypot(b[0] - p.a[0], b[1] - p.a[1]); p.state = 'walk'; p.u = 0; p.wait = 0; p.hd = Math.atan2(b[0] - p.a[0], b[1] - p.a[1]); }
 
+  T.spawnTraffic = newCar;
   T.reactToImpact = point => {
     for (const p of T.peds){
       if (p.state!=='walk' || Math.hypot(p.x-point.x,p.z-point.z)>7) continue;
@@ -757,8 +758,24 @@ const CAREER_ROUTES = [
   {id:'parts-market', kind:'delivery', name:'Market stock', truck:'transit', pickup:[-57,-14], drop:[73,73], pay:105},
   {id:'fare-market', kind:'taxi', name:'A lift to the market', truck:'taxi', pickup:[28,-25], drop:[72,73], pay:65},
   {id:'fare-castle', kind:'taxi', name:'Castle Hill fare', truck:'taxi', pickup:[72,29], drop:[54.7,-56], pay:72},
+  {id:'works-tools', contact:'workshop', kind:'delivery',name:'Tools for Ravi',truck:'transit',pickup:[-57,-14],drop:[26,-46],pay:95},
+  {id:'works-panels', contact:'workshop', kind:'delivery',name:'Body panels for the workshop',truck:'transit',pickup:[73,73],drop:[26,-46],pay:120},
+  {id:'cafe-stock', contact:'cafe', kind:'delivery',name:'Canal Cup supplies',truck:'transit',pickup:[73,73],drop:[25,73.5],pay:82},
+  {id:'cafe-round', contact:'cafe', kind:'delivery',name:'The café lunch run',truck:'transit',pickup:[25,73.5],drop:[29,-68],pay:100},
   {id:'fare-threads', kind:'taxi', name:'A ride to Threads', truck:'taxi', pickup:[85.3,52], drop:[-14,19.3], pay:80},
 ];
+const VENUES=[
+  {id:'workshop',name:'Hurst Works',contact:'Ravi · Mechanic',paint:0x548586,ox:338,oz:300},
+  {id:'cafe',name:'Canal Cup',contact:'Jo · Café owner',paint:0xb46843,ox:376,oz:300},
+];
+const TRIALS=[
+  {id:'depot-sprint',name:'Depot Sprint',gates:[[-37,0],[-30,-22],[-12,-30],[10,-8],[15,24]]},
+  {id:'canal-loop',name:'Canal Run',gates:[[-30,17],[-12,24],[10,59],[30,78],[50,56],[72,24]]},
+];
+const LOCAL_JOBS={
+  workshop:['works-tools','works-panels'],
+  cafe:['cafe-stock','cafe-round'],
+};
 
 
 // ---------- renderer & pixel scaling ----------
@@ -848,6 +865,7 @@ const RECOVERY_BAY = {x:-53,z:0};
 const recoveryGarage = {kind:'shed',x:-53,z:11,w:14,d:8,h:5.2,f:3,brick:0x4e6770,roof:0x263843};
 const Lo = makeLayout();
 Lo.houses.push(recoveryGarage);
+prepareVenueSites();
 const phys = createWorld(Lo);
 const SPECS = FLEET.map(f => ({ id:f.id, L:f.L, W:f.W }));
 const town = makeTown(SPECS, 26, 44);
@@ -1640,13 +1658,14 @@ function setShopLayers(layer){
 }
 function enterClothingShop(){
   if (!Lo.clothingShop) return;
-  closeWardrobe(); inShop=true; document.body.classList.add('shop'); setShopLayers(1);
+  closeWardrobe(); shopHudLabel.textContent='THREADS · CLOTHING'; inShop=true; document.body.classList.add('shop'); setShopLayers(1);
   scene.background=shopBackground; updateShopBalance();
   walker.body.position.set(shopEntry.x,WR+0.04,shopEntry.z); walker.body.velocity.set(0,0,0); walker.body.angularVelocity.set(0,0,0); walker.face=0;
   camTarget.copy(walker.body.position); look.copy(walker.body.position); frustTarget=11.8; toast('WELCOME TO THREADS');
 }
 function leaveClothingShop(){
-  closeWardrobe(); const d=clothingDoor(), y=hgt(d.x,d.z)+WR+0.08;
+  closeWardrobe(); const d=venueInside ? venueDoor(venueInside) : clothingDoor(), y=hgt(d.x,d.z)+WR+0.08;
+  venueInside=null;
   inShop=false; document.body.classList.remove('shop'); setShopLayers(0);
   scene.background=cityBackground;
   walker.body.position.set(d.x,y,d.z); walker.body.velocity.set(0,0,0); walker.body.angularVelocity.set(0,0,0); walker.face=d.hd;
@@ -1819,11 +1838,14 @@ function act(){
   if (!onFoot){ exitVehicle(); return; }
   if (shopPanelOpen) return;
   if (inShop){
+    if (venueInside){ venueInteract(); return; }
     const t=findStoreTarget();
     if (!t){ toast('WALK TO A RACK'); return; }
     if (t.kind==='exit') leaveClothingShop(); else openWardrobe(t.category);
     return;
   }
+  const venue=nearbyVenue();
+  if (venue){ enterVenue(venue); return; }
   if (findExteriorStore()){ enterClothingShop(); return; }
   if (distanceTo(walker.body.position,CAREER_DESK)<2.8){ handleJobs(); return; }
   const t=findTarget(); if (t) enterVehicle(t); else toast('NO VEHICLE NEAR');
@@ -1852,11 +1874,10 @@ function buildParked(){
   for (const p of Lo.parked){ const t = SMALL[Math.floor(rr()*SMALL.length)]; addParked(t*4 + Math.floor(rr()*4), p.x, p.z, p.hd); }
   for (const b of Lo.bays) if (rr() < 0.55){ const t = SMALL[Math.floor(rr()*SMALL.length)]; addParked(t*4 + Math.floor(rr()*4), b.x, b.z, rr() < 0.5 ? 0 : Math.PI); }
 }
-function buildAI(){
-  for (const c of town.cars){
+function buildAI(){ for (const c of town.cars) addAIEntity(c); }
+function addAIEntity(c){
     const t = c.idx >> 2, v = c.idx & 3, spec = FLEET[t], g = staticVehicle(t, v); scene.add(g);
     const e = { idx:c.idx, spec, static:true, ai:c, x:c.x, z:c.z, hd:c.hd, group:g, body:addStaticBody(spec, c.x, c.z, c.hd, true), wheels:null, damage:0 }; e.body.entity = e; vehicles.push(e);
-  }
 }
 function syncAI(){
   for (const e of vehicles){ const c = e.ai; if (!c) continue;
@@ -1934,7 +1955,7 @@ addEventListener('keyup', e=>keys.delete(e.code));
 function cycleRes(){ resIdx = (resIdx+1)%RES.length; resize(); }
 function resetToRoad(){
   if (winch) return;
-  if (inShop){ closeWardrobe(); walker.body.position.set(shopEntry.x,WR+0.04,shopEntry.z); walker.body.velocity.set(0,0,0); walker.face=0; return; }
+  if (inShop){ closeWardrobe(); const door=venueEntry(); walker.body.position.set(door.x,WR+0.04,door.z); walker.body.velocity.set(0,0,0); walker.face=0; return; }
   const p = onFoot ? walker.body.position : player.chassis.position;
   let bi = 0, bj = 0, dv = 1e9, dh = 1e9;
   XS.forEach((x,i) => { if (Math.abs(p.x-x) < dv){ dv = Math.abs(p.x-x); bi = i; } }); ZS.forEach((z,j) => { if (Math.abs(p.z-z) < dh){ dh = Math.abs(p.z-z); bj = j; } });
@@ -2139,20 +2160,29 @@ function frame(){
   updateWinch(dt);
   const wp = walker.body.position;
   if (onFoot){
-    if (wp.y < -30){ if (inShop) walker.body.position.set(shopEntry.x,WR+0.04,shopEntry.z); else walker.body.position.set(START.x + 3, 2, START.z); walker.body.velocity.set(0,0,0); }
+    if (wp.y < -30){ if (inShop){ const door=venueEntry(); walker.body.position.set(door.x,WR+0.04,door.z); } else walker.body.position.set(START.x + 3, 2, START.z); walker.body.velocity.set(0,0,0); }
     const hs = Math.hypot(walker.body.velocity.x, walker.body.velocity.z);
     walker.phase += hs*dt*3.4; const k = Math.min(1, hs/2.2), sw = Math.sin(walker.phase)*0.95*k;
     walker.legs[0].rotation.x = sw; walker.legs[1].rotation.x = -sw; walker.arms[0].rotation.x = -sw*0.8; walker.arms[1].rotation.x = sw*0.8;
     walker.g.position.set(wp.x, wp.y - WR + Math.abs(Math.cos(walker.phase))*0.04*k, wp.z); walker.g.rotation.y = walker.face;
     focus = wp;
-    if (inShop){
+    if (venueInside){
+      const exit=distanceTo(wp,venueEntry())<2.15;
+      const counter={x:venueInside.ox,z:venueInside.oz+2};
+      const near=distanceTo(wp,counter)<2.4;
+      actBtn.textContent=exit?'EXIT':near?'TALK':'WALK';
+      actBtn.classList.toggle('dim',!exit&&!near);arrow.visible=near;
+      if(near) arrow.position.set(counter.x,2.9,counter.z);
+      shopHintEl.textContent=exit?'PRESS F TO LEAVE':near?'PRESS F TO TALK':'WALK TO THE COUNTER';
+    } else if (inShop){
       const t=findStoreTarget(); actBtn.textContent=t?(t.kind==='exit'?'EXIT SHOP':'BROWSE'):'WALK'; actBtn.classList.toggle('dim',!t);
       if (t){ arrow.visible=true; arrow.position.set(t.x,2.85+Math.sin(performance.now()/180)*0.15,t.z); arrow.rotation.y+=dt*3; nameEl.textContent=`THREADS · ${t.name}`; shopHintEl.textContent=t.kind==='exit'?'PRESS F TO LEAVE THREADS':`PRESS F TO BROWSE ${t.name.toUpperCase()}`; }
       else { arrow.visible=false; nameEl.textContent='THREADS CLOTHING'; shopHintEl.textContent='WALK TO A RACK · PRESS F TO BROWSE'; }
     } else {
-      const desk=distanceTo(wp,CAREER_DESK)<2.8, door=findExteriorStore(), t=desk || door || findTarget();
-      actBtn.textContent=desk?'DISPATCH':door?'ENTER SHOP':'ENTER'; actBtn.classList.toggle('dim',!t);
-      if (desk){ arrow.visible=true; arrow.position.set(CAREER_DESK.x,2.6,CAREER_DESK.z); nameEl.textContent='FLEET DEPOT DISPATCH'; }
+      const venue=nearbyVenue(), desk=distanceTo(wp,CAREER_DESK)<2.8, door=findExteriorStore(), t=venue || desk || door || findTarget();
+      actBtn.textContent=venue?'ENTER':desk?'DISPATCH':door?'ENTER SHOP':'ENTER'; actBtn.classList.toggle('dim',!t);
+      if(venue){ const d=venueDoor(venue);arrow.visible=true;arrow.position.set(d.x,3,d.z);nameEl.textContent=venue.name; }
+      else if (desk){ arrow.visible=true; arrow.position.set(CAREER_DESK.x,2.6,CAREER_DESK.z); nameEl.textContent='FLEET DEPOT DISPATCH'; }
       else if (door){ arrow.visible=true; arrow.position.set(door.x,hgt(door.x,door.z)+4.2+Math.sin(performance.now()/180)*0.15,door.z); arrow.rotation.y+=dt*3; nameEl.textContent='▶ THREADS CLOTHING'; }
       else if (t){ const q=vehPos(t); arrow.visible=true; arrow.position.set(q.x,(t.static?0:q.y)+t.spec.H+1.3+Math.sin(performance.now()/180)*0.15,q.z); arrow.rotation.y+=dt*3; nameEl.textContent=`▶ ${t.spec.name}`; }
       else { arrow.visible=false; nameEl.textContent='ON FOOT'; }
@@ -2171,16 +2201,20 @@ function frame(){
   else { if (st.air > 0.6) toast(`AIR ${st.air.toFixed(1)}s!`); st.air = 0; }
   const dep = yardDist(focus.x, focus.z) < 0.5;
   if (dep && !st.depot) toast('FLEET DEPOT'); st.depot = dep;
+  updateDistrictTime(dt);
+  updateTrafficDensity(dt,focus);
+  trialUpdate(focus,dt);
   updatePolice(focus,dt);
   updateStreetEvents(dt,focus);
   updateRecoveryHud(focus,performance.now());
   if (careerView==='map') drawCareerMap();
-  const sn = inShop?'THREADS CLOTHING':streetAt(focus.x, focus.z); if (sn !== st.street){ st.street = sn; streetEl.textContent = sn.toUpperCase(); }
+  const sn = inShop?(venueInside?.name ?? 'THREADS CLOTHING'):streetAt(focus.x, focus.z); if (sn !== st.street){ st.street = sn; streetEl.textContent = sn.toUpperCase(); }
   const dt2 = onFoot ? '' : dmgText(); if (dt2 !== st.hud){ st.hud = dt2; dmgEl.textContent = dt2 || 'DMG'; dmgEl.classList.toggle('bad', !!active && active.damage > 0.6); }
   if (onFoot) updateAudio(0, false, 0, dt, null, false); else updateAudio(speed, inp.gas, slip, dt, active.spec, horn);
   spdEl.textContent = onFoot ? `${(Math.hypot(walker.body.velocity.x, walker.body.velocity.z)*3.6).toFixed(0)} KM/H · WALKING` : `${Math.round(Math.abs(speed)*3.6)} KM/H${speed < -0.5 ? ' R' : ''}`;
   if (Math.abs(FRUST - frustTarget) > 0.01){ FRUST += (frustTarget - FRUST) * Math.min(1, dt*3); setCam(); }
-  if (inShop) look.set(wp.x*.27+shopCenter.x*.73, 1.05, wp.z*.27+shopCenter.z*.73+.55);
+  if (venueInside) look.set(wp.x*.27+venueInside.ox*.73,1.05,wp.z*.27+venueInside.oz*.73+.55);
+  else if (inShop) look.set(wp.x*.27+shopCenter.x*.73, 1.05, wp.z*.27+shopCenter.z*.73+.55);
   else if (onFoot) look.copy(wp);
   else { const c = active.car.chassis; look.set(c.velocity.x, 0, c.velocity.z).multiplyScalar(0.32); if (look.length() > 6) look.setLength(6); look.add(c.position); }
   camTarget.lerp(look, Math.min(1, dt*(onFoot?6:3.5)));
@@ -2227,11 +2261,11 @@ function restoreRecovery(saved){
   const stop = saved?.checkpoint;
   const checkpoint = phase==='loaded' && stop && [stop.x,stop.z,stop.hd].every(Number.isFinite) &&
     Math.abs(stop.x)<HALF-1 && Math.abs(stop.z)<HALF-1 ? {x:stop.x,z:stop.z,hd:stop.hd} : null;
-  return {completed, phase, checkpoint};
+  return {completed, phase, checkpoint, event:phase && saved?.event==='breakdown' ? saved.event : null};
 }
 
 function recoveryCall(){
-  return RECOVERY_CALLS[wardrobe.recovery.completed % RECOVERY_CALLS.length];
+  return wardrobe.recovery.event ? streetRecoveryCall() : RECOVERY_CALLS[wardrobe.recovery.completed % RECOVERY_CALLS.length];
 }
 function recoveryVehicleIndex(call){
   return FLEET.findIndex(spec=>spec.id===call.car)*4+call.variant;
@@ -2239,6 +2273,7 @@ function recoveryVehicleIndex(call){
 function setRecoveryPhase(phase,checkpoint=null){
   wardrobe.recovery.phase = phase;
   wardrobe.recovery.checkpoint = checkpoint;
+  if (!phase) wardrobe.recovery.event=null;
   saveWardrobe();
 }
 function distanceTo(point,target){ return Math.hypot(point.x-target.x,point.z-target.z); }
@@ -2464,10 +2499,6 @@ function repairAtRecovery(){
 }
 
 function garageVisible(){ return gEl.style.display==='flex'; }
-function toggleDispatch(){
-  if (!ready || inShop || garageVisible()) return;
-  dispatchOpen = !dispatchOpen;
-}
 dispatchBtn.addEventListener('click',handleJobs);
 jobAction.addEventListener('click',handleJobs);
 cancelJob.addEventListener('click',()=>{
@@ -2539,7 +2570,7 @@ function updateRecoveryHud(focus,now){
   const distance = distanceTo(focus,target);
   const direction = Math.atan2(dx*cR.x+dz*cR.z,dx*cU.x+dz*cU.z);
   jobDirection.firstElementChild.style.transform = `rotate(${direction}rad)`;
-  hudText(jobDirection.lastElementChild,`${Math.round(distance)} m`);
+  hudText(jobDirection.lastElementChild,next===target ? `${Math.round(distance)} m` : `Turn ${Math.round(distanceTo(focus,next))} m`);
   waypoint.position.set(target.x,hgt(target.x,target.z)+.025,target.z);
   waypointArrow.position.y = (target===RECOVERY_BAY ? 1.2 : 2.35)+Math.sin(now/240)*.18;
   waypointArrow.rotation.y = now/500;
@@ -2561,6 +2592,7 @@ function loadCareer(saved){
     selected:Object.hasOwn(cars,saved?.selected) ? saved.selected : 'pickup',
     job:validJob ? {id:job.id,stage:job.stage,checkpoint} : null,
     event:['breakdown','blocked','spill'].includes(saved?.event) && !validJob ? saved.event : null,
+    locals:Array.isArray(saved?.locals) ? [...new Set(saved.locals.filter(id=>CAREER_ROUTES.some(r=>r.contact && r.id===id)))] : [],
     best: saved?.best && typeof saved.best==='object' ? saved.best : {} };
 }
 function fleetIndex(id,variant=0){ return FLEET.findIndex(spec=>spec.id===id)*4+variant; }
@@ -2617,6 +2649,7 @@ function showCareerDispatch(){
     });
   }
   for (const route of CAREER_ROUTES){
+    if (route.contact) continue;
     if (step!==route.kind && step!=='complete') continue;
     if (step!=='complete' && CAREER_ROUTES.find(r=>r.kind===step)!==route) continue;
     careerButton(careerRow(route.name,`${streetAt(...route.drop)} · £${route.pay}`),'Accept job',()=>acceptCareerJob(route));
@@ -2632,11 +2665,15 @@ function handleJobs(){
   else if (!handleExtraJob()) showCareerDispatch();
 }
 function acceptCareerJob(route){
-  if (wardrobe.recovery.phase || wardrobe.career.job || extraJobActive()) return;
+  if (wardrobe.recovery.phase || wardrobe.career.job || extraJobActive()) return false;
   wardrobe.career.job = {id:route.id,stage:'collect',checkpoint:null};
-  saveWardrobe(); closeCareerPanel();
+  saveWardrobe(); closeCareerPanel(); return true;
 }
-function careerSpawnLoaner(route,checkpoint={x:RECOVERY_BAY.x,z:RECOVERY_BAY.z-10,hd:Math.PI/2}){
+function careerSpawnLoaner(route,checkpoint){
+  if (!checkpoint){
+    const pads=[-10,-15,-20,-25].map(z=>({x:RECOVERY_BAY.x,z:RECOVERY_BAY.z+z,hd:Math.PI/2}));
+    checkpoint=pads.find(p=>vehicles.every(e=>distanceTo(vehPos(e),p)>4)) ?? pads.at(-1);
+  }
   if (onFoot) phys.world.removeBody(walker.body);
   const idx = fleetIndex(route.truck);
   careerLoaner = spawnEntity(idx,checkpoint.x,checkpoint.z,checkpoint.hd);
@@ -2647,7 +2684,6 @@ function careerSpawnLoaner(route,checkpoint={x:RECOVERY_BAY.x,z:RECOVERY_BAY.z-1
 }
 function clearCareerCargo(){
   if (!careerCargo) return;
-  careerCargo.traverse(o=>{ if (o.userData.careerBox) o.geometry.dispose(); });
   careerCargo.removeFromParent(); careerCargo=null;
 }
 function updateCareerCargo(route,job){
@@ -2684,6 +2720,7 @@ function careerJobAction(){
   } else {
     wardrobe.credits += route.pay;
     wardrobe.career[route.kind==='taxi' ? 'fares' : 'deliveries']++;
+    if (route.contact && !wardrobe.career.locals.includes(route.id)) wardrobe.career.locals.push(route.id);
     wardrobe.career.job=null; clearCareerCargo(); saveWardrobe();
     toast(`JOB COMPLETE · +£${route.pay}`);
   }
@@ -2704,8 +2741,9 @@ function careerJobInfo(focus){
     enabled:stationaryAt(target,4.5)};
 }
 
-function showMyGarage(){
-  if (inShop || !careerModal('My Garage','cars')) return;
+function showMyGarage(showroom=false){
+  const inside=showroom===true && venueInside?.id==='workshop';
+  if ((inShop && !inside) || !careerModal(inside?'Vehicle showroom':'My Garage','cars')) return;
   careerRow(`£${wardrobe.credits} · ${careerJobCount()} jobs completed`,'Buy and repaint at Fleet Depot. Your personal car is available from anywhere.');
   for (const offer of CAREER_VEHICLES){
     const spec = FLEET[fleetIndex(offer.id)>>2], variant = wardrobe.career.cars[offer.id];
@@ -2718,7 +2756,7 @@ function showMyGarage(){
         closeCareerPanel();
         wardrobe.career.selected=offer.id; saveWardrobe();
         selectVehicle(fleetIndex(offer.id,variant),offer.id);
-      },jobBlocksSwap(false));
+      },inside || jobBlocksSwap(false));
       careerButton(row,'Next paint · £20',()=>{
         if (wardrobe.credits<20 || !atCareerShop()) return;
         wardrobe.credits-=20;
@@ -2733,9 +2771,9 @@ function showMyGarage(){
       saveWardrobe(); showMyGarage();
     },!atCareerShop() || wardrobe.credits<offer.price || careerJobCount()<offer.jobs);
   }
-  careerButton(careerContent,'Free Drive',()=>{ closeCareerPanel(); openGarage(); });
+  if (!inside) careerButton(careerContent,'Free Drive',()=>{ closeCareerPanel(); openGarage(); });
 }
-function atCareerShop(){ return distanceTo(careerFocus(),RECOVERY_BAY)<12; }
+function atCareerShop(){ return venueInside?.id==='workshop' || distanceTo(careerFocus(),RECOVERY_BAY)<12; }
 function repaintPersonalVehicle(entity,variant){
   const type=entity.idx>>2;
   entity.idx=type*4+variant; curIdx=entity.idx;
@@ -2747,12 +2785,56 @@ function jobBlocksSwap(show=true){
   if (blocked && show) toast('FINISH OR CANCEL THE JOB FIRST');
   return blocked;
 }
+// Route along the existing street grid and the depot access road.
+const navNodes=[], navEdges=[];
+{
+  const rows=[...ZS,0].sort((a,b)=>a-b);
+  for(const z of rows) for(const x of XS) navNodes.push({x,z});
+  function edge(a,b){ navEdges.push({a,b,length:distanceTo(navNodes[a],navNodes[b])}); }
+  for(let j=0;j<rows.length;j++) for(let i=0;i<XS.length;i++){
+    const n=j*XS.length+i;
+    if(j) edge(n-XS.length,n);
+    if(i && rows[j]!==0) edge(n-1,n);
+  }
+  navNodes.push(RECOVERY_BAY);
+  edge(rows.indexOf(0)*XS.length,navNodes.length-1);
+}
+function roadSnap(point){
+  let best=null;
+  for(const edge of navEdges){
+    const a=navNodes[edge.a], b=navNodes[edge.b], dx=b.x-a.x,dz=b.z-a.z;
+    const t=THREE.MathUtils.clamp(((point.x-a.x)*dx+(point.z-a.z)*dz)/(edge.length**2),0,1);
+    const snap={x:a.x+t*dx,z:a.z+t*dz}, gap=distanceTo(point,snap);
+    if(!best || gap<best.gap) best={edge,snap,gap,t};
+  }
+  return best;
+}
+function roadRoute(point,target){
+  if(distanceTo(point,target)<9) return [target];
+  const from=roadSnap(point), to=roadSnap(target);
+  if(from.edge===to.edge) return [from.snap,to.snap,target];
+  const cost=navNodes.map(()=>Infinity), prev=navNodes.map(()=>-1), done = new Set();
+  cost[from.edge.a]=from.edge.length*from.t;
+  cost[from.edge.b]=from.edge.length*(1-from.t);
+  while(done.size<navNodes.length){
+    let next=-1;
+    for(let j=0;j<cost.length;j++) if(!done.has(j) && (next<0 || cost[j]<cost[next])) next=j;
+    done.add(next);
+    for(const e of navEdges){
+      const other=e.a===next?e.b:e.b===next?e.a:-1;
+      if(other>=0 && cost[next]+e.length<cost[other]){
+        cost[other]=cost[next]+e.length;prev[other]=next;
+      }
+    }
+  }
+  const {a,b,length}=to.edge;
+  let n=cost[a]+length*to.t<cost[b]+length*(1-to.t)?a:b;
+  const path=[];
+  while(n>=0){path.unshift(navNodes[n]);n=prev[n];}
+  return [from.snap,...path,to.snap,target];
+}
 function turnStep(point,target){
-  const nearest = (p,axis,key) => axis.reduce((best,n)=>Math.abs(n-p[key])<Math.abs(best-p[key])?n:best,axis[0]);
-  const x=nearest(target,XS,'x'), z=nearest(target,ZS,'z');
-  if (Math.abs(point.x-target.x)<7 || Math.abs(point.z-target.z)<7 || distanceTo(point,target)<14) return target;
-  const vertical = Math.abs(point.x-nearest(point,XS,'x'))<=Math.abs(point.z-nearest(point,ZS,'z'));
-  return vertical ? {x:nearest(point,XS,'x'),z} : {x,z:nearest(point,ZS,'z')};
+  return roadRoute(point,target).find(p=>distanceTo(point,p)>6) ?? target;
 }
 function toggleCareerMap(){
   if (careerView==='map'){ closeCareerPanel(); return; }
@@ -2776,14 +2858,10 @@ function drawCareerMap(){
     ctx.fillRect(x-3,y-3,6,6); ctx.font='12px monospace'; ctx.fillText(label,x+7,y+4);
   }
   if (target){
-    const next=turnStep(p,target);
     ctx.strokeStyle='#ffce76'; ctx.lineWidth=2; ctx.beginPath();
-    ctx.moveTo(X(p.x),Z(p.z)); ctx.lineTo(X(next.x),Z(next.z));
-    if (next!==target){
-      if (Math.abs(next.x-p.x)<Math.abs(next.z-p.z)) ctx.lineTo(X(target.x),Z(next.z));
-      else ctx.lineTo(X(next.x),Z(target.z));
-    }
-    ctx.lineTo(X(target.x),Z(target.z)); ctx.stroke();
+    ctx.moveTo(X(p.x),Z(p.z));
+    for(const step of roadRoute(p,target)) ctx.lineTo(X(step.x),Z(step.z));
+    ctx.stroke();
     mark(target,'Objective','#ffce76');
   }
   mark(RECOVERY_BAY,'Fleet Depot','#fff0c5');
@@ -2794,12 +2872,12 @@ function drawCareerMap(){
 let careerWaypoint=null;
 
 // Extension hooks for district activities.
-function appendExtraDispatch(){ appendStreetDispatch(); }
-function handleExtraJob(){ return finishEventJob(); }
-function extraJobActive(){ return !!eventJob(); }
-function extraJobInfo(){ return eventJobInfo(); }
-function cancelExtraJob(){ cancelEventJob(); }
-function mapExtraPlaces(mark){ if(streetEvent) mark(streetEvent.event,'Incident','#ffc770'); }
+function appendExtraDispatch(){ appendStreetDispatch(); addTrialsToDispatch(); }
+function handleExtraJob(){ return finishEventJob() || handleTrial(); }
+function extraJobActive(){ return !!eventJob() || !!trial; }
+function extraJobInfo(){ return eventJobInfo() ?? currentTrialInfo(); }
+function cancelExtraJob(){ if(!cancelEventJob()) trial=null; }
+function mapExtraPlaces(mark){ if(streetEvent) mark(streetEvent.event,'Incident','#ffc770'); for(const venue of VENUES) if(venue.house) mark(venueDoor(venue),venue.name,'#ddc69b'); }
 
 const POLICE_STATES={reported:'Reported',pursuit:'Pursuit',searching:'Searching'};
 const POLICE_FINE=45;
@@ -2841,7 +2919,8 @@ function startPatrol(focus){
 function movePatrol(target,dt){
   const next=turnStep(patrol,target), dx=next.x-patrol.x,dz=next.z-patrol.z;
   const d=Math.hypot(dx,dz);
-  const pace=d<2 ? 0 : Math.min(d,(report.state==='pursuit'?13:8)*dt);
+  const nearPlayer=report.state==='pursuit' && distanceTo(patrol,target)<5.8;
+  const pace=nearPlayer || d<2 ? 0 : Math.min(d,(report.state==='pursuit'?13:8)*dt);
   if (pace){
     patrol.x+=dx/d*pace; patrol.z+=dz/d*pace;
     patrol.hd=Math.atan2(dx,dz);
@@ -2890,11 +2969,15 @@ function updatePolice(focus,dt){
 }
 
 const STREET_EVENTS=[
-  {id:'breakdown',name:'Park Lane breakdown',x:32,z:25.9,car:'hatch',hd:Math.PI/2,pay:42},
+  {id:'breakdown',name:'Park Lane breakdown',x:32,z:25.9,car:'hatch',hd:Math.PI/2,pay:95},
   {id:'blocked',name:'Blocked lane',x:51.8,z:-4,pay:50},
   {id:'spill',name:'Delivery spill',x:65,z:79.8,pay:58},
 ];
 let streetEvent=null, streetEventNext=42, eventSequence=0;
+function streetRecoveryCall(){
+  const e=STREET_EVENTS[0];
+  return {x:e.x,z:e.z,heading:e.hd,car:e.car,variant:0,pay:e.pay};
+}
 function eventJob(){ return STREET_EVENTS.find(event=>event.id===wardrobe.career.event); }
 function makeStreetEvent(event){
   const model=new THREE.Group();
@@ -2926,7 +3009,7 @@ function updateStreetEvents(dt,focus){
     if (!eventJob() && (streetEvent.life-=dt)<=0) clearStreetEvent();
     return;
   }
-  if ((streetEventNext-=dt)>0 && !eventJob()) return;
+  if (wardrobe.recovery.event || ((streetEventNext-=dt)>0 && !eventJob())) return;
   const e=eventJob() ?? STREET_EVENTS[eventSequence++%STREET_EVENTS.length];
   if (!eventJob() && distanceTo(focus,e)<17){ streetEventNext=5; return; }
   makeStreetEvent(e);
@@ -2942,7 +3025,15 @@ function appendStreetDispatch(){
   const e=streetEvent.event;
   careerButton(careerRow(e.name,`Roadside assistance · £${e.pay}`),'Respond',()=>{
     if (wardrobe.career.job || wardrobe.recovery.phase || extraJobActive()) return;
-    wardrobe.career.event=e.id; saveWardrobe(); closeCareerPanel();
+    if (e.car){
+      wardrobe.recovery.event=e.id;
+      clearStreetEvent();
+      setRecoveryPhase('garage');
+    } else {
+      wardrobe.career.event=e.id;
+      saveWardrobe();
+    }
+    closeCareerPanel();
   });
 }
 function eventJobInfo(){
@@ -2963,6 +3054,201 @@ function finishEventJob(){
 function cancelEventJob(){
   if (!eventJob()) return false;
   wardrobe.career.event=null;saveWardrobe();clearStreetEvent();return true;
+}
+
+let venueInside=null, trial=null, dayClock=.28;
+const shopHudLabel = document.getElementById('shopHudLabel');
+const baseSky = new THREE.Color(0x8fc4e8);
+const nightSky = new THREE.Color(0x17283e);
+
+function prepareVenueSites(){
+  const works=Lo.houses.find(h=>h.kind==='shed' && h.f===3);
+  const cafe=Lo.houses.find(h=>h.kind==='house' && h.f===1 && h.z>58 && h.x>15);
+  for(const venue of VENUES){
+    const house=venue.id==='workshop'?works:cafe;
+    if (!house) continue;
+    house.venue=venue;
+    venue.house=house;
+  }
+}
+function buildVenueSigns(){
+  const mags=makeOutfitRig();
+  fitOutfit(mags,{jeans:'starter-jeans',tops:'top-olive',shoes:'starter-shoes'});
+  mags.g.position.set(CAREER_DESK.x,0,CAREER_DESK.z+.65);mags.g.rotation.y=Math.PI;
+  scene.add(mags.g);
+  for(const venue of VENUES){
+    if(!venue.house) continue;
+    const {x,z,hd}=venueDoor(venue);
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(4.5,.78),new THREE.MeshBasicMaterial({map:canvasTex(256,44,ctx=>{
+      ctx.fillStyle='#243438';ctx.fillRect(0,0,256,44);ctx.fillStyle='#f6d69b';
+      ctx.font='bold 25px monospace';ctx.textAlign='center';ctx.fillText(venue.name.toUpperCase(),128,30);
+    })}));
+    sign.position.set(x-Math.sin(hd)*1.68,3.55,z-Math.cos(hd)*1.68);sign.rotation.y=hd;scene.add(sign);
+  }
+}
+function venueDoor(venue){
+  const h=venue.house, hd=ryOf(h.f), d=h.d/2+1.8;
+  return {x:h.x+Math.sin(hd)*d,z:h.z+Math.cos(hd)*d,hd};
+}
+function nearbyVenue(){
+  return VENUES.find(v=>v.house && distanceTo(venueDoor(v),walker.body.position)<2.8);
+}
+function venueEntry(){ return venueInside ? {x:venueInside.ox,z:venueInside.oz-3.7} : shopEntry; }
+
+function buildVenueInteriors(){
+  for(const venue of VENUES){
+    const room=new THREE.Group(), cafe=venue.id==='cafe';
+    room.position.set(venue.ox,0,venue.oz);
+    const box=(x,y,z,w,h,d,color)=>wardrobePart(room,color,x,y,z,w,h,d);
+    const fixture=(x,z,w,h,d,color)=>{
+      box(x,h/2,z,w,h,d,color);
+      const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2))});
+      body.position.set(venue.ox+x,h/2,venue.oz+z);phys.world.addBody(body);
+    };
+    box(0,-.085,0,12,.17,9,cafe?0xb28a60:0x697a81);
+    for(let n=-5;n<=5;n++) box(n,.006,0,.028,.012,8.8,cafe?0x80593a:0x495960);
+    fixture(0,4.4,12,3.2,.2,0xd8d0b9);
+    fixture(5.9,0,.2,3.2,9,0xd8d0b9);
+    fixture(-5.9,0,.2,.3,9,0x344147);
+    fixture(0,-4.4,12,.3,.2,0x344147);
+    box(0,.46,4.25,11.8,.9,.06,venue.paint);
+    fixture(0,3.3,4.3,1.05,.86,venue.paint);
+    box(0,1.12,3.3,4.5,.13,1.02,cafe?0x674530:0x2b3840);
+    if(cafe){
+      for(const x of [-3.75,3.75]){
+        for(const z of [-1.7,1.2]){
+          fixture(x,z,1.38,.86,.96,0x6e513d);
+          for(const side of [-1,1]) box(x,.23,z+.86*side,1.13,.45,.43,0x9e5342);
+        }
+      }
+      box(1,1.32,3.25,.48,.36,.38,0x3d454a);
+      for(const x of [-.68,-.43,-.18]) box(x,1.22,3.12,.13,.15,.13,0xe8d7b7);
+    } else {
+      for(const x of [-4.4,4.4]){
+        fixture(x,2.35,1.65,1.2,1.15,0x3b595c);
+        for(const y of [.34,.68,1.02]) box(x,y,1.76,1.1,.075,.04,0xb4b7ae);
+      }
+      for(const [i,x] of [-3.7,3.7].entries()){
+        box(x,.012,-.5,2.7,.02,3.9,0x454c4c);
+        const idx=fleetIndex(i ? 'auditt' : 'mini',i);
+        const car=staticVehicle(idx>>2,idx&3);
+        car.position.set(x,.035,-.45);car.rotation.y=i ? -.10 : .10;
+        room.add(car);
+      }
+    }
+    const rig=makeOutfitRig();
+    fitOutfit(rig,{jeans:cafe?'denim-black':'starter-jeans',tops:cafe?'top-cream':'top-olive',shoes:'starter-shoes'});
+    rig.g.position.set(0,0,3.95);rig.g.rotation.y=Math.PI;room.add(rig.g);
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(4,.7),new THREE.MeshBasicMaterial({map:canvasTex(256,45,ctx=>{
+      ctx.fillStyle='#223638';ctx.fillRect(0,0,256,45);
+      ctx.fillStyle='#ffdda1';ctx.font='bold 25px monospace';ctx.textAlign='center';ctx.fillText(venue.name.toUpperCase(),128,31);
+    })}));
+    sign.position.set(0,2.62,4.26);sign.rotation.y=Math.PI;room.add(sign);
+    room.traverse(o=>o.layers.set(1));scene.add(room);
+  }
+}
+function enterVenue(venue){
+  venueInside=venue; inShop=true;
+  document.body.classList.add('shop');setShopLayers(1);
+  scene.background=shopBackground;
+  shopHudLabel.textContent=venue.name.toUpperCase();updateShopBalance();
+  const entry=venueEntry(); walker.body.position.set(entry.x,WR+.04,entry.z);
+  walker.body.velocity.setZero();walker.face=0;
+  camTarget.copy(walker.body.position);look.copy(walker.body.position);frustTarget=11.8;
+}
+function venueInteract(){
+  const v=venueInside, p=walker.body.position;
+  if(distanceTo(p,venueEntry())<2.15){ leaveClothingShop();return; }
+  if(distanceTo(p,{x:v.ox,z:v.oz+2})>2.4){ toast('WALK TO THE COUNTER'); return; }
+  if(!careerModal(v.name,'venue')) return;
+  careerRow(v.contact,v.id==='cafe' ? 'Morning. Fancy a run for the café?' : 'Welcome to Hurst Works. Need a motor or fancy a parts run?');
+  if(v.id==='workshop') careerButton(careerContent,'Vehicle showroom',()=>showMyGarage(true));
+  if(chapterStep()!=='complete'){
+    careerRow('Finish your first shifts','Mags at Fleet Depot will get you started.');
+    return;
+  }
+  for(const id of LOCAL_JOBS[v.id]){
+    const route=CAREER_ROUTES.find(r=>r.id===id);
+    const unlocked=id===LOCAL_JOBS[v.id][0] || wardrobe.career.locals.includes(LOCAL_JOBS[v.id][0]);
+    careerButton(careerRow(route.name,unlocked?`£${route.pay}`:'Complete the first local job to unlock.'),
+      'Accept job',()=>{
+        if(acceptCareerJob(route)) leaveClothingShop();
+      },!unlocked || !!wardrobe.career.job || !!wardrobe.recovery.phase || extraJobActive());
+  }
+}
+
+function addTrialsToDispatch(){
+  if(chapterStep()!=='complete') return;
+  for(const course of TRIALS){
+    const best=wardrobe.career.best[course.id];
+    const summary=Number.isFinite(best)?`Best time · ${best.toFixed(1)}s`:'Drive through each checkpoint in order.';
+    careerButton(careerRow(course.name,summary),'Enter time trial',()=>{
+      if(wardrobe.recovery.phase || wardrobe.career.job || extraJobActive()) return;
+      trial={course,index:0,started:false,time:0};closeCareerPanel();
+    });
+  }
+}
+function trialUpdate(focus,dt){
+  if(!trial || inShop || careerView) return;
+  if(trial.started) trial.time+=dt;
+  if(onFoot) return;
+  const target=trial.started ? stopAt(trial.course.gates[trial.index]) : RECOVERY_BAY;
+  if(!trial.started || distanceTo(focus,target)>6) return;
+  trial.index++;
+  if(trial.index<trial.course.gates.length) return;
+  const {id}=trial.course, old=wardrobe.career.best[id];
+  if(!Number.isFinite(old) || trial.time<old) wardrobe.career.best[id]=trial.time;
+  toast(`FINISH · ${trial.time.toFixed(1)}s`);trial=null;saveWardrobe();
+}
+
+function updateDistrictTime(dt){
+  const timeHud=document.getElementById('timeHud');
+  if (!inShop) dayClock=(dayClock+dt/300)%1;
+  const darkness=.5-.5*Math.cos((dayClock-.27)*Math.PI*2);
+  const minutes=Math.floor(dayClock*1440);
+  const time=`${String(Math.floor(minutes/60)).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}`;
+  hudText(timeHud,time);
+  if (inShop){hemi.intensity=1.5;sun.intensity=2.2;return;}
+  scene.background = cityBackground;
+  cityBackground.copy(baseSky).lerp(nightSky,darkness*.92);
+  hemi.intensity=1.5-.75*darkness;sun.intensity=2.2-1.85*darkness;
+  town.night=darkness>.68;
+  districtLamps.visible=town.night;
+}
+const districtLamps=new THREE.Group();
+districtLamps.add(new THREE.InstancedMesh(new THREE.SphereGeometry(.16,6,4),
+  new THREE.MeshBasicMaterial({color:0xffde8d}),Lo.lamps.length));
+{
+  const lamp = districtLamps.children[0], matrix = new THREE.Matrix4();
+  Lo.lamps.forEach((p,i)=>lamp.setMatrixAt(i,matrix.makeTranslation(p.x,5.1,p.z)));
+}
+districtLamps.visible=false;
+scene.add(districtLamps);
+let nextTrafficAdjust=0;
+function updateTrafficDensity(dt,focus){
+  if (inShop || (nextTrafficAdjust-=dt)>0) return;
+  const target=town.night ? 17 : 26;
+  if (town.cars.length===target) return;
+  nextTrafficAdjust=.7;
+  if (town.cars.length>target){
+    const distant=vehicles.find(e=>e.ai && distanceTo(e,focus)>47);
+    if (distant) destroyEntity(distant);
+  } else {
+    const added=town.spawnTraffic(focus);
+    if (added) addAIEntity(added);
+  }
+}
+function currentTrialInfo(){
+  if(!trial) return null;
+  if(!trial.started) return {target:RECOVERY_BAY,title:trial.course.name,detail:'Stop at Fleet Depot to start.',
+    action:'Start trial',enabled:stationaryAt(RECOVERY_BAY,8)};
+  return {target:stopAt(trial.course.gates[trial.index]),title:trial.course.name,
+    detail:`Checkpoint ${trial.index+1}/${trial.course.gates.length} · ${trial.time.toFixed(1)}s`};
+}
+function handleTrial(){
+  if (!trial) return false;
+  if(!trial.started && stationaryAt(RECOVERY_BAY,8)) trial.started=true;
+  return true;
 }
 
 
@@ -2986,7 +3272,7 @@ new GLTFLoader().parse(bytes.buffer, '', gltf => {
     if (spec.deck) tpl[t].deck = importFleetPart(name+'_deck');
   });
   fixedMat('Blue'); fixedMat('Amber');
-  buildDepot(); buildParked(); buildAI(); buildPeds();
+  buildDepot(); buildParked(); buildAI(); buildPeds(); buildVenueSigns(); buildVenueInteriors();
   const personal = wardrobe.career.selected;
   selectVehicle(fleetIndex(personal,wardrobe.career.cars[personal]),personal,true);
   restoreRecoveryJob();

@@ -82,12 +82,12 @@ export function makeTown(specs, nCars = 28, nPeds = 46, seed = 5) {
     if (!opts.length) return (din + 2) % 4; let s = 0; for (const o of opts) s += o[1]; let r = rnd() * s;
     for (const o of opts) { r -= o[1]; if (r <= 0) return o[0]; } return opts[0][0];
   }
-  function newCar() {
+  function newCar(away) {
     const t = pickType(), spec = specs[t], v = Math.floor(rnd() * 4);
     for (let tries = 0; tries < 60; tries++) {
       const i = Math.floor(rnd() * XS.length), j = Math.floor(rnd() * ZS.length), ar = armsOf(i, j), d = ar[Math.floor(rnd() * ar.length)];
       const piece = roadPiece(i, j, d), u = 6 + rnd() * Math.max(1, piece.len - 18), [x, z, hd] = atPiece(piece, u);
-      if (T.cars.some(c => Math.hypot(c.x - x, c.z - z) < 9)) continue;
+      if ((away && Math.hypot(away.x-x,away.z-z)<48) || T.cars.some(c => Math.hypot(c.x - x, c.z - z) < 9)) continue;
       const car = { id: T.nextId++, idx: t * 4 + v, L: spec.L, W: spec.W, x, z, hd, v: 0, vmax: (HEAVY.has(spec.id) ? 6.8 : 8.6) + rnd() * 1.8, piece, u, nextDir: pickDir(piece.ni, piece.nj, d), stuck: 0, ghost: 0, blocker: 0, _n: null, spin: 0 };
       T.cars.push(car); return car;
     }
@@ -203,6 +203,7 @@ export function makeTown(specs, nCars = 28, nPeds = 46, seed = 5) {
   }
   function chooseEdgeNoCross(p) { const ws = pedNbrs(p.i, p.j, p.cx, p.cz).filter(o => o.type === 'walk'); if (!ws.length) { p.wait = 0; return; } p.edge = ws[0]; p.prev = null; const b = nodePos(...ws[0].to); p.b = b; p.len = Math.hypot(b[0] - p.a[0], b[1] - p.a[1]); p.state = 'walk'; p.u = 0; p.wait = 0; p.hd = Math.atan2(b[0] - p.a[0], b[1] - p.a[1]); }
 
+  T.spawnTraffic = newCar;
   T.reactToImpact = point => {
     for (const p of T.peds){
       if (p.state!=='walk' || Math.hypot(p.x-point.x,p.z-point.z)>7) continue;

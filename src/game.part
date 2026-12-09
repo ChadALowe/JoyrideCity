@@ -99,6 +99,7 @@ const RECOVERY_BAY = {x:-53,z:0};
 const recoveryGarage = {kind:'shed',x:-53,z:11,w:14,d:8,h:5.2,f:3,brick:0x4e6770,roof:0x263843};
 const Lo = makeLayout();
 Lo.houses.push(recoveryGarage);
+prepareVenueSites();
 const phys = createWorld(Lo);
 const SPECS = FLEET.map(f => ({ id:f.id, L:f.L, W:f.W }));
 const town = makeTown(SPECS, 26, 44);
@@ -759,13 +760,14 @@ function setShopLayers(layer){
 }
 function enterClothingShop(){
   if (!Lo.clothingShop) return;
-  closeWardrobe(); inShop=true; document.body.classList.add('shop'); setShopLayers(1);
+  closeWardrobe(); shopHudLabel.textContent='THREADS · CLOTHING'; inShop=true; document.body.classList.add('shop'); setShopLayers(1);
   scene.background=shopBackground; updateShopBalance();
   walker.body.position.set(shopEntry.x,WR+0.04,shopEntry.z); walker.body.velocity.set(0,0,0); walker.body.angularVelocity.set(0,0,0); walker.face=0;
   camTarget.copy(walker.body.position); look.copy(walker.body.position); frustTarget=11.8; toast('WELCOME TO THREADS');
 }
 function leaveClothingShop(){
-  closeWardrobe(); const d=clothingDoor(), y=hgt(d.x,d.z)+WR+0.08;
+  closeWardrobe(); const d=venueInside ? venueDoor(venueInside) : clothingDoor(), y=hgt(d.x,d.z)+WR+0.08;
+  venueInside=null;
   inShop=false; document.body.classList.remove('shop'); setShopLayers(0);
   scene.background=cityBackground;
   walker.body.position.set(d.x,y,d.z); walker.body.velocity.set(0,0,0); walker.body.angularVelocity.set(0,0,0); walker.face=d.hd;
@@ -938,11 +940,14 @@ function act(){
   if (!onFoot){ exitVehicle(); return; }
   if (shopPanelOpen) return;
   if (inShop){
+    if (venueInside){ venueInteract(); return; }
     const t=findStoreTarget();
     if (!t){ toast('WALK TO A RACK'); return; }
     if (t.kind==='exit') leaveClothingShop(); else openWardrobe(t.category);
     return;
   }
+  const venue=nearbyVenue();
+  if (venue){ enterVenue(venue); return; }
   if (findExteriorStore()){ enterClothingShop(); return; }
   if (distanceTo(walker.body.position,CAREER_DESK)<2.8){ handleJobs(); return; }
   const t=findTarget(); if (t) enterVehicle(t); else toast('NO VEHICLE NEAR');
@@ -971,11 +976,10 @@ function buildParked(){
   for (const p of Lo.parked){ const t = SMALL[Math.floor(rr()*SMALL.length)]; addParked(t*4 + Math.floor(rr()*4), p.x, p.z, p.hd); }
   for (const b of Lo.bays) if (rr() < 0.55){ const t = SMALL[Math.floor(rr()*SMALL.length)]; addParked(t*4 + Math.floor(rr()*4), b.x, b.z, rr() < 0.5 ? 0 : Math.PI); }
 }
-function buildAI(){
-  for (const c of town.cars){
+function buildAI(){ for (const c of town.cars) addAIEntity(c); }
+function addAIEntity(c){
     const t = c.idx >> 2, v = c.idx & 3, spec = FLEET[t], g = staticVehicle(t, v); scene.add(g);
     const e = { idx:c.idx, spec, static:true, ai:c, x:c.x, z:c.z, hd:c.hd, group:g, body:addStaticBody(spec, c.x, c.z, c.hd, true), wheels:null, damage:0 }; e.body.entity = e; vehicles.push(e);
-  }
 }
 function syncAI(){
   for (const e of vehicles){ const c = e.ai; if (!c) continue;
@@ -1053,7 +1057,7 @@ addEventListener('keyup', e=>keys.delete(e.code));
 function cycleRes(){ resIdx = (resIdx+1)%RES.length; resize(); }
 function resetToRoad(){
   if (winch) return;
-  if (inShop){ closeWardrobe(); walker.body.position.set(shopEntry.x,WR+0.04,shopEntry.z); walker.body.velocity.set(0,0,0); walker.face=0; return; }
+  if (inShop){ closeWardrobe(); const door=venueEntry(); walker.body.position.set(door.x,WR+0.04,door.z); walker.body.velocity.set(0,0,0); walker.face=0; return; }
   const p = onFoot ? walker.body.position : player.chassis.position;
   let bi = 0, bj = 0, dv = 1e9, dh = 1e9;
   XS.forEach((x,i) => { if (Math.abs(p.x-x) < dv){ dv = Math.abs(p.x-x); bi = i; } }); ZS.forEach((z,j) => { if (Math.abs(p.z-z) < dh){ dh = Math.abs(p.z-z); bj = j; } });
@@ -1258,20 +1262,29 @@ function frame(){
   updateWinch(dt);
   const wp = walker.body.position;
   if (onFoot){
-    if (wp.y < -30){ if (inShop) walker.body.position.set(shopEntry.x,WR+0.04,shopEntry.z); else walker.body.position.set(START.x + 3, 2, START.z); walker.body.velocity.set(0,0,0); }
+    if (wp.y < -30){ if (inShop){ const door=venueEntry(); walker.body.position.set(door.x,WR+0.04,door.z); } else walker.body.position.set(START.x + 3, 2, START.z); walker.body.velocity.set(0,0,0); }
     const hs = Math.hypot(walker.body.velocity.x, walker.body.velocity.z);
     walker.phase += hs*dt*3.4; const k = Math.min(1, hs/2.2), sw = Math.sin(walker.phase)*0.95*k;
     walker.legs[0].rotation.x = sw; walker.legs[1].rotation.x = -sw; walker.arms[0].rotation.x = -sw*0.8; walker.arms[1].rotation.x = sw*0.8;
     walker.g.position.set(wp.x, wp.y - WR + Math.abs(Math.cos(walker.phase))*0.04*k, wp.z); walker.g.rotation.y = walker.face;
     focus = wp;
-    if (inShop){
+    if (venueInside){
+      const exit=distanceTo(wp,venueEntry())<2.15;
+      const counter={x:venueInside.ox,z:venueInside.oz+2};
+      const near=distanceTo(wp,counter)<2.4;
+      actBtn.textContent=exit?'EXIT':near?'TALK':'WALK';
+      actBtn.classList.toggle('dim',!exit&&!near);arrow.visible=near;
+      if(near) arrow.position.set(counter.x,2.9,counter.z);
+      shopHintEl.textContent=exit?'PRESS F TO LEAVE':near?'PRESS F TO TALK':'WALK TO THE COUNTER';
+    } else if (inShop){
       const t=findStoreTarget(); actBtn.textContent=t?(t.kind==='exit'?'EXIT SHOP':'BROWSE'):'WALK'; actBtn.classList.toggle('dim',!t);
       if (t){ arrow.visible=true; arrow.position.set(t.x,2.85+Math.sin(performance.now()/180)*0.15,t.z); arrow.rotation.y+=dt*3; nameEl.textContent=`THREADS · ${t.name}`; shopHintEl.textContent=t.kind==='exit'?'PRESS F TO LEAVE THREADS':`PRESS F TO BROWSE ${t.name.toUpperCase()}`; }
       else { arrow.visible=false; nameEl.textContent='THREADS CLOTHING'; shopHintEl.textContent='WALK TO A RACK · PRESS F TO BROWSE'; }
     } else {
-      const desk=distanceTo(wp,CAREER_DESK)<2.8, door=findExteriorStore(), t=desk || door || findTarget();
-      actBtn.textContent=desk?'DISPATCH':door?'ENTER SHOP':'ENTER'; actBtn.classList.toggle('dim',!t);
-      if (desk){ arrow.visible=true; arrow.position.set(CAREER_DESK.x,2.6,CAREER_DESK.z); nameEl.textContent='FLEET DEPOT DISPATCH'; }
+      const venue=nearbyVenue(), desk=distanceTo(wp,CAREER_DESK)<2.8, door=findExteriorStore(), t=venue || desk || door || findTarget();
+      actBtn.textContent=venue?'ENTER':desk?'DISPATCH':door?'ENTER SHOP':'ENTER'; actBtn.classList.toggle('dim',!t);
+      if(venue){ const d=venueDoor(venue);arrow.visible=true;arrow.position.set(d.x,3,d.z);nameEl.textContent=venue.name; }
+      else if (desk){ arrow.visible=true; arrow.position.set(CAREER_DESK.x,2.6,CAREER_DESK.z); nameEl.textContent='FLEET DEPOT DISPATCH'; }
       else if (door){ arrow.visible=true; arrow.position.set(door.x,hgt(door.x,door.z)+4.2+Math.sin(performance.now()/180)*0.15,door.z); arrow.rotation.y+=dt*3; nameEl.textContent='▶ THREADS CLOTHING'; }
       else if (t){ const q=vehPos(t); arrow.visible=true; arrow.position.set(q.x,(t.static?0:q.y)+t.spec.H+1.3+Math.sin(performance.now()/180)*0.15,q.z); arrow.rotation.y+=dt*3; nameEl.textContent=`▶ ${t.spec.name}`; }
       else { arrow.visible=false; nameEl.textContent='ON FOOT'; }
@@ -1290,16 +1303,20 @@ function frame(){
   else { if (st.air > 0.6) toast(`AIR ${st.air.toFixed(1)}s!`); st.air = 0; }
   const dep = yardDist(focus.x, focus.z) < 0.5;
   if (dep && !st.depot) toast('FLEET DEPOT'); st.depot = dep;
+  updateDistrictTime(dt);
+  updateTrafficDensity(dt,focus);
+  trialUpdate(focus,dt);
   updatePolice(focus,dt);
   updateStreetEvents(dt,focus);
   updateRecoveryHud(focus,performance.now());
   if (careerView==='map') drawCareerMap();
-  const sn = inShop?'THREADS CLOTHING':streetAt(focus.x, focus.z); if (sn !== st.street){ st.street = sn; streetEl.textContent = sn.toUpperCase(); }
+  const sn = inShop?(venueInside?.name ?? 'THREADS CLOTHING'):streetAt(focus.x, focus.z); if (sn !== st.street){ st.street = sn; streetEl.textContent = sn.toUpperCase(); }
   const dt2 = onFoot ? '' : dmgText(); if (dt2 !== st.hud){ st.hud = dt2; dmgEl.textContent = dt2 || 'DMG'; dmgEl.classList.toggle('bad', !!active && active.damage > 0.6); }
   if (onFoot) updateAudio(0, false, 0, dt, null, false); else updateAudio(speed, inp.gas, slip, dt, active.spec, horn);
   spdEl.textContent = onFoot ? `${(Math.hypot(walker.body.velocity.x, walker.body.velocity.z)*3.6).toFixed(0)} KM/H · WALKING` : `${Math.round(Math.abs(speed)*3.6)} KM/H${speed < -0.5 ? ' R' : ''}`;
   if (Math.abs(FRUST - frustTarget) > 0.01){ FRUST += (frustTarget - FRUST) * Math.min(1, dt*3); setCam(); }
-  if (inShop) look.set(wp.x*.27+shopCenter.x*.73, 1.05, wp.z*.27+shopCenter.z*.73+.55);
+  if (venueInside) look.set(wp.x*.27+venueInside.ox*.73,1.05,wp.z*.27+venueInside.oz*.73+.55);
+  else if (inShop) look.set(wp.x*.27+shopCenter.x*.73, 1.05, wp.z*.27+shopCenter.z*.73+.55);
   else if (onFoot) look.copy(wp);
   else { const c = active.car.chassis; look.set(c.velocity.x, 0, c.velocity.z).multiplyScalar(0.32); if (look.length() > 6) look.setLength(6); look.add(c.position); }
   camTarget.lerp(look, Math.min(1, dt*(onFoot?6:3.5)));
@@ -1312,6 +1329,7 @@ function frame(){
 __RECOVERY__
 __CAREER__
 __CITY_RESPONSE__
+__DISTRICT__
 
 // ---------- load the Blender fleet, then start ----------
 const bytes = Uint8Array.from(atob(GLB_B64), c=>c.charCodeAt(0));
@@ -1333,7 +1351,7 @@ new GLTFLoader().parse(bytes.buffer, '', gltf => {
     if (spec.deck) tpl[t].deck = importFleetPart(name+'_deck');
   });
   fixedMat('Blue'); fixedMat('Amber');
-  buildDepot(); buildParked(); buildAI(); buildPeds();
+  buildDepot(); buildParked(); buildAI(); buildPeds(); buildVenueSigns(); buildVenueInteriors();
   const personal = wardrobe.career.selected;
   selectVehicle(fleetIndex(personal,wardrobe.career.cars[personal]),personal,true);
   restoreRecoveryJob();
