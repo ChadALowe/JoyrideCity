@@ -71,3 +71,5 @@ Find **Toll End Safehouse** on the map. Enter on foot with **F** or **Enter**, t
 Finish the opening career chapter and find **Kit at the Canal Rooks’ towpath post**. Recover the estate to Fleet Depot, decide who should get it, and make the handoff. Your choice determines the repeatable work you can take afterwards. The chapter can be completed without fighting.
 
 Press **L** or tap **Log** to check your current objective and completed story choices. You can also open the journal from the safehouse desk. **B** or **Map** opens the town map, with a legend for jobs, crew contacts, shops, the depot, and home.
+
+Drag the map to pan, pinch or use **+** and **−** to zoom, and tap or click to place a waypoint. With the map focused, use the arrow keys to pan and **Enter** to place a waypoint at the center. Personal waypoints save in the browser and take priority in driving directions until you clear them. The city pauses while the map is open. Touch devices start at 180p and can change rendering resolution with **Pixels**.

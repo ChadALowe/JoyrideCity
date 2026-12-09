@@ -19,6 +19,7 @@ function loadCareer(saved,recovery){
     crews:loadCrews(saved?.crews),
     market:loadStreetMarket(saved?.market),
     safehouse:loadSafehouse(saved?.safehouse),
+    waypoint:loadMapWaypoint(saved?.waypoint),
     best: saved?.best && typeof saved.best==='object' ? saved.best : {} };
 }
 function fleetIndex(id,variant=0){ return FLEET.findIndex(spec=>spec.id===id)*4+variant; }
@@ -36,7 +37,6 @@ function careerFocus(){ return onFoot ? walker.body.position : active.car.chassi
 const careerPanel = document.getElementById('careerPanel');
 const careerTitle = document.getElementById('careerTitle');
 const careerContent = document.getElementById('careerContent');
-const mapCanvas = document.getElementById('careerMap');
 let careerView = null, careerLoaner = null, careerCargo = null;
 function careerModal(title,view){
   if (!ready || shopPanelOpen) return false;
@@ -275,14 +275,6 @@ function roadRoute(point,target){
 function turnStep(point,target){
   return roadRoute(point,target).find(p=>distanceTo(point,p)>6) ?? target;
 }
-const MAP_KEY={
-  player:{label:'You',color:'#8ff4cb',shape:'circle'},
-  job:{label:'Job or waypoint',color:'#ffce76',shape:'diamond'},
-  crew:{label:'Crew contact',color:'#f29d8d',shape:'square'},
-  shop:{label:'Shops and venues',color:'#c7b5ff',shape:'square'},
-  home:{label:'Safehouse',color:'#93dded',shape:'diamond'},
-  depot:{label:'Fleet Depot',color:'#fff0c5',shape:'square'},
-};
 let journalObjective=null;
 function toggleJournal(){
   if(careerView==='journal'){ closeCareerPanel(); return; }
@@ -317,61 +309,6 @@ function toggleJournal(){
       mission.steps[step]?.options?.find(o=>o.id===choice)?.button).filter(Boolean);
     careerRow(`Completed · ${mission.title}`,outcomes.length ? outcomes.join(' · ') : 'Finished');
   }
-}
-function mapLegend(){
-  const list=document.createElement('ul');
-  list.className='careerMapLegend';
-  list.setAttribute('aria-label','Map legend');
-  for(const item of Object.values(MAP_KEY)){
-    const entry=document.createElement('li'), icon=document.createElement('i');
-    icon.dataset.shape=item.shape;icon.style.backgroundColor=item.color;
-    icon.setAttribute('aria-hidden','true');
-    entry.append(icon,document.createTextNode(item.label));list.append(entry);
-  }
-  return list;
-}
-let careerMapPin=null;
-function toggleCareerMap(pin){
-  if (careerView==='map'){ closeCareerPanel(); return; }
-  if (inShop || !careerModal('Tipton Map','map')) return;
-  careerMapPin=Number.isFinite(pin?.z) ? pin : null;
-  careerContent.append(mapCanvas,mapLegend());
-  mapCanvas.hidden=false;
-  drawCareerMap();
-}
-function drawCareerMap(){
-  const ctx=mapCanvas.getContext('2d'), w=mapCanvas.width,h=mapCanvas.height;
-  const X=x=>(x+HALF)/SIZE*w, Z=z=>(z+HALF)/SIZE*h;
-  const p=careerFocus(), target=careerMapPin ?? careerWaypoint;
-  ctx.fillStyle='#253e3b'; ctx.fillRect(0,0,w,h);
-  ctx.fillStyle='#376481'; ctx.fillRect(X(-30),Z(CANAL.z0),X(50)-X(-30),Z(CANAL.z1)-Z(CANAL.z0));
-  ctx.fillStyle='#6f7778';
-  for(const x of XS) ctx.fillRect(X(x-4),Z(ZS[0]),X(8)-X(0),Z(ZS.at(-1))-Z(ZS[0]));
-  for(const z of ZS) ctx.fillRect(X(XS[0]),Z(z-4),X(XS.at(-1))-X(XS[0]),Z(8)-Z(0));
-  ctx.fillRect(X(-114),Z(-4),X(-30)-X(-114),Z(8)-Z(0));
-  function mark(point,label,group){
-    const x=X(point.x),y=Z(point.z),style=MAP_KEY[group];
-    ctx.fillStyle=style.color;
-    if(style.shape==='square') ctx.fillRect(x-3,y-3,6,6);
-    else {
-      ctx.beginPath();
-      if(style.shape==='circle') ctx.arc(x,y,4,0,Math.PI*2);
-      else {ctx.moveTo(x,y-5);ctx.lineTo(x+5,y);ctx.lineTo(x,y+5);ctx.lineTo(x-5,y);ctx.closePath();}
-      ctx.fill();
-    }
-    ctx.font='12px monospace';ctx.fillText(label,x+7,y+4);
-  }
-  if (target){
-    ctx.strokeStyle='#ffce76'; ctx.lineWidth=2; ctx.beginPath();
-    ctx.moveTo(X(p.x),Z(p.z));
-    for(const step of roadRoute(p,target)) ctx.lineTo(X(step.x),Z(step.z));
-    ctx.stroke();
-    mark(target,'Objective','job');
-  }
-  mark(RECOVERY_BAY,'Fleet Depot','depot');
-  mark(clothingDoor(),'Threads','shop');
-  mapExtraPlaces(mark);
-  mark(p,'You','player');
 }
 let careerWaypoint=null;
 

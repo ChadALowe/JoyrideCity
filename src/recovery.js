@@ -354,14 +354,11 @@ function updateRecoveryHud(focus){
   if (action) hudText(jobAction,action);
   careerWaypoint = target;
   journalObjective = jobCard.hidden ? null : {title,detail,target};
-  jobDirection.hidden = !target;
-  waypoint.visible = !!target && !service.hidden;
-  if (!target) return;
-  const next = turnStep(focus,target);
-  const dx = next.x-focus.x, dz = next.z-focus.z;
-  const distance = distanceTo(focus,target);
-  const direction = Math.atan2(dx*cR.x+dz*cR.z,dx*cU.x+dz*cU.z);
-  jobDirection.firstElementChild.style.transform = `rotate(${direction}rad)`;
-  hudText(jobDirection.lastElementChild,next===target ? `${Math.round(distance)} m` : `Turn ${Math.round(distanceTo(focus,next))} m`);
-  waypoint.position.set(target.x,hgt(target.x,target.z)+.045,target.z);
+  const guidance=updateNavigationHud(target,!jobCard.hidden,jobDirection);
+  waypoint.visible = !!guidance.target && !service.hidden;
+  if (!waypoint.visible) return;
+  const point=guidance.target;
+  paintNavigationDirection(focus,point,guidance.pin,!jobCard.hidden,jobDirection);
+  markerMat.color.set(guidance.pin ? 0x83bef9 : 0xffc96b);
+  waypoint.position.set(point.x,hgt(point.x,point.z)+.045,point.z);
 }

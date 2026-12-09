@@ -147,7 +147,9 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
 #jobActions:has(#jobAction[hidden]){display:none}
 #recoveryHud #jobAction{background:#eabb70;color:#232824;border-color:#ffe0a0}
 #jobDirection{display:flex;align-items:center;gap:4px;color:#ffe0a0;white-space:nowrap}
-#jobDirection span:first-child{display:inline-block;font:bold 14px monospace}
+#jobDirection.personalPin{color:#b3d7ff}
+#customNav{justify-self:center;display:flex;align-items:center;gap:5px;background:#17292ee8;border:1px solid #83bef9;color:#b3d7ff;padding:2px 7px}
+#jobDirection span:first-child,#customNav span:first-child{display:inline-block;font:bold 14px monospace}
 @media(max-width:760px){#recoveryHud{width:min(285px,calc(100vw - 285px));font-size:7px;bottom:calc(7px + env(safe-area-inset-bottom))}}
 </style>
 <style>
@@ -166,6 +168,7 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
     </div>
     <div id="jobActions"><button id="jobAction" hidden></button></div>
   </div>
+  <div id="customNav" hidden><span aria-hidden="true">↑</span><span></span></div>
   <div id="recoveryBar"><button id="careerMapBtn" aria-keyshortcuts="B">Map · B</button><button id="dispatchBtn" aria-keyshortcuts="J" aria-controls="recoveryJob" aria-expanded="false">Jobs · J</button><button id="careerJournalBtn" aria-keyshortcuts="L">Log · L</button><span id="recoveryCash"></span><span id="timeHud"></span><button id="repairBtn" hidden>Repair · £25</button></div>
 </div>
 <style>
@@ -180,7 +183,7 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
 .careerMapLegend i{width:8px;height:8px;flex:none}
 .careerMapLegend i[data-shape=circle]{border-radius:50%}
 .careerMapLegend i[data-shape=diamond]{transform:rotate(45deg)}
-#careerPanel[hidden],#careerMap[hidden]{display:none}
+#careerPanel[hidden],#careerMap[hidden],#mapControls[hidden],#mapStatus[hidden]{display:none}
 #careerSheet{width:min(590px,93vw);max-height:88vh;overflow:auto;touch-action:pan-y;background:#20343a;border:3px solid #c49b59;padding:14px;font-size:10px;line-height:1.6}
 #careerSheet header{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#ffe3ab}
 #careerTitle{font-size:12px;margin:0}
@@ -188,7 +191,18 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
 #careerSheet button:disabled{opacity:.5;cursor:default}
 .careerRow{padding:9px 0;border-bottom:1px solid #667c77}
 .careerRow p{margin:3px 0;color:#e1d4bd;font-size:9px}
-#careerMap{display:block;width:min(100%,460px);height:auto;max-height:55vh;object-fit:contain;margin:8px auto 0}
+#mapControls{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+#careerSheet #mapControls button{min-width:44px;min-height:44px;margin:0}
+#mapStatus{margin:5px 0;text-align:center;color:#b3d7ff;font-size:8px}
+#careerMap{display:block;width:min(100%,48vh,460px);height:auto;touch-action:none;cursor:grab;margin:6px auto 0}
+@media (orientation:landscape) and (min-width:520px){
+  #careerContent:has(#careerMap){display:grid;grid-template-columns:min(62vh,460px) minmax(0,1fr);gap:6px 12px;align-items:start}
+  #careerMap{width:100%;margin:0;grid-column:1;grid-row:1 / span 3}
+  #mapControls,#mapStatus,.careerMapLegend{grid-column:2}
+  #mapControls{justify-content:start}
+  #mapStatus{text-align:left}
+  .careerMapLegend{grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
+}
 </style>
 <style>
 #combatHud{position:fixed;right:calc(24px + env(safe-area-inset-right));bottom:calc(153px + env(safe-area-inset-bottom));z-index:7;width:118px;display:grid;grid-template-columns:1fr 1fr;gap:5px;touch-action:none}
@@ -205,7 +219,13 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
 </div>
 <div id="careerPanel" hidden><section id="careerSheet" role="dialog" aria-modal="true" aria-labelledby="careerTitle">
   <header><h2 id="careerTitle"></h2><button id="careerClose">Close</button></header>
-  <div id="careerContent"></div><canvas id="careerMap" width="460" height="460" hidden></canvas>
+  <div id="careerContent"></div>
+  <div id="mapControls" hidden>
+    <button id="mapZoomOut" aria-label="Zoom out">−</button><button id="mapZoomIn" aria-label="Zoom in">+</button>
+    <button id="mapCenter">Center on me</button><button id="mapClear">Clear waypoint</button>
+  </div>
+  <canvas id="careerMap" width="460" height="460" tabindex="0" aria-label="Tipton town map. Arrow keys pan, plus and minus zoom, Enter sets a waypoint at the center." hidden></canvas>
+  <p id="mapStatus" aria-live="polite" hidden></p>
 </section></div>
 <div id="garage"><div id="gHead"><h2>FREE DRIVE</h2><button id="myGarageBtn">MY GARAGE</button><div id="gTabs"><button class="active" data-cat="All">ALL</button><button data-cat="Cars">CARS</button><button data-cat="Imports">IMPORTS</button><button data-cat="Vans">VANS</button><button data-cat="Emergency">EMERGENCY</button><button data-cat="Trucks">TRUCKS</button><button data-cat="Farm &amp; Bus">FARM &amp; BUS</button></div><button id="gClose">CLOSE ✕</button></div><div id="gGrid"></div></div>
 <div class="overlay" id="rotate"><h1>↻</h1><p>Rotate your phone to landscape</p></div>

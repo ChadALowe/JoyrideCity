@@ -20,7 +20,9 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias:false });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.BasicShadowMap;
 const RES = [90, 135, 180, 270, 0]; // 0 = native resolution
-let resIdx = 3, viewH = 270;
+// Small touch screens start with a lower internal pixel budget. P still cycles it.
+const mobilePixelBudget = matchMedia('(pointer: coarse)').matches;
+let resIdx = mobilePixelBudget ? 2 : 3, viewH = RES[resIdx];
 let FRUST = 24, frustTarget = 24, aspect = 1; // world units visible vertically
 const camera = new THREE.OrthographicCamera(-1,1,1,-1,1,200);
 let rt = null;
@@ -1347,6 +1349,7 @@ let acc = 0, speed = 0, ready = false, extList = [];
 function frame(){
   if (!ready) return;
   const dt = Math.min(clock.getDelta(), 0.1);
+  if(careerView==='map') return;
   const kL = keys.has('ArrowLeft')||keys.has('KeyA'), kR = keys.has('ArrowRight')||keys.has('KeyD');
   const kU = keys.has('ArrowUp')||keys.has('KeyW'), kD = keys.has('ArrowDown')||keys.has('KeyS');
   const sx = Math.max(-1, Math.min(1, input.steer + (kR?1:0) - (kL?1:0)));
@@ -1454,7 +1457,6 @@ function frame(){
   updateStreetMarket(dt);
   updateStreetEvents(dt,focus);
   updateRecoveryHud(focus);
-  if (careerView==='map') drawCareerMap();
   const sn = inShop?(venueInside?.name ?? 'THREADS CLOTHING'):streetAt(focus.x, focus.z); if (sn !== st.street){ st.street = sn; streetEl.textContent = sn.toUpperCase(); }
   const dt2 = onFoot ? '' : dmgText(); if (dt2 !== st.hud){ st.hud = dt2; dmgEl.textContent = dt2 || 'DMG'; dmgEl.classList.toggle('bad', !!active && active.damage > 0.6); }
   if (onFoot) updateAudio(0, false, 0, dt, null, false); else updateAudio(speed, inp.gas, slip, dt, active.spec, horn);
@@ -1480,6 +1482,7 @@ __CITY_RESPONSE__
 __DISTRICT__
 __MISSIONS__
 __CREWS__
+__MAP_VIEW__
 
 // ---------- load the Blender fleet, then start ----------
 const bytes = Uint8Array.from(atob(GLB_B64), c=>c.charCodeAt(0));
