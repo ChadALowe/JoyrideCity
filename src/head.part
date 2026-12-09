@@ -180,6 +180,19 @@ body.shopOpen #stick,body.shopOpen #act,body.shopOpen #shopHint{display:none}
 .careerRow p{margin:3px 0;color:#e1d4bd;font-size:9px}
 #careerMap{display:block;width:min(100%,460px);height:auto;max-height:70vh;object-fit:contain;margin:8px auto 0}
 </style>
+<style>
+#combatHud{position:fixed;right:calc(24px + env(safe-area-inset-right));bottom:calc(153px + env(safe-area-inset-bottom));z-index:7;width:118px;display:grid;grid-template-columns:1fr 1fr;gap:5px;touch-action:none}
+#combatHud[hidden]{display:none}
+#combatHud button{min-width:44px;min-height:46px;padding:3px;font:inherit;font-size:8px;line-height:1.35;touch-action:none;overflow-wrap:anywhere;cursor:pointer}
+#combatHealth{grid-column:1/-1;color:#ffeecc;background:#202d35dd;padding:4px 6px;font-size:8px;text-align:right}
+#attackBtn{background:#884e39;border-color:#d9a580}
+@media(max-height:420px){body.foot #act{width:96px;height:72px;bottom:calc(20px + env(safe-area-inset-bottom))}#combatHud{width:103px;bottom:calc(98px + env(safe-area-inset-bottom))}}
+</style>
+<div id="combatHud" hidden>
+  <span id="combatHealth">HP 100</span>
+  <button class="chip" id="weaponBtn" aria-keyshortcuts="C" title="Cycle weapon">Fists</button>
+  <button class="chip" id="attackBtn" aria-keyshortcuts="Z">Punch</button>
+</div>
 <div id="careerPanel" hidden><section id="careerSheet" role="dialog" aria-modal="true" aria-labelledby="careerTitle">
   <header><h2 id="careerTitle"></h2><button id="careerClose">Close</button></header>
   <div id="careerContent"></div><canvas id="careerMap" width="460" height="460" hidden></canvas>

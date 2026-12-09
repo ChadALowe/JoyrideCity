@@ -42,3 +42,9 @@ Visit Ravi at **Hurst Works** for a showroom and workshop runs, or Jo at **Canal
 ### After Hours
 
 After completing the opening career chapter, visit Jo at Canal Cup and choose **Give Nina a lift**. Meet Nina at Castle Hill and take her to the Lock & Key. Choose between recovering her car for Mags or taking a late fare, then return to Jo to hear what happened to the call you passed up. The rides, recovery and choice use the normal saved job checkpoints.
+
+### Tipton crews and combat
+
+Find the **Canal Rooks** or **Foundry Rats** on the **B** map. Approach the marker on foot and use **F** or **Talk** to join a crew. Win its turf challenge, then return to your contact for cash and reputation. Joining unlocks the sidearm, and the scattergun is available at 1 rep.
+
+On foot, use **C** or tap the weapon button to cycle equipment. Hold **Z** or the **Punch / Fire** button to attack with aim assist against nearby rivals. Empty magazines reload automatically. Witnesses can report weapon use to police.

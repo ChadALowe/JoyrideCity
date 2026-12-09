@@ -18,7 +18,7 @@ function reportCityIncident(position,kind){
   const witnessed=town.peds.some(p=>distanceTo(p,position)<16 && cityVisibleBetween(p,position));
   if (!witnessed) return;
   report={state:'reported',last:{x:position.x,z:position.z},time:0,lost:0};
-  toast(kind==='theft'?'VEHICLE THEFT REPORTED':'COLLISION REPORTED');
+  toast(kind==='weapon'?'WEAPON REPORTED':kind==='theft'?'VEHICLE THEFT REPORTED':'COLLISION REPORTED');
 }
 function clearPolice(){
   if (patrol){ destroyEntity(patrol); patrol=null; }

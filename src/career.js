@@ -16,6 +16,7 @@ function loadCareer(saved){
     event:['breakdown','blocked','spill'].includes(saved?.event) && !validJob ? saved.event : null,
     locals:Array.isArray(saved?.locals) ? [...new Set(saved.locals.filter(id=>CAREER_ROUTES.some(r=>r.contact && r.id===id)))] : [],
     afterHours:loadAfterHours(saved?.afterHours),
+    crews:loadCrews(saved?.crews),
     best: saved?.best && typeof saved.best==='object' ? saved.best : {} };
 }
 function fleetIndex(id,variant=0){ return FLEET.findIndex(spec=>spec.id===id)*4+variant; }
@@ -305,8 +306,8 @@ let careerWaypoint=null;
 
 // Extension hooks for district activities.
 function appendExtraDispatch(){ appendStreetDispatch(); addTrialsToDispatch(); }
-function handleExtraJob(){ return handleAfterHours() || finishEventJob() || handleTrial(); }
-function extraJobActive(){ return afterHoursBetweenJobs() || !!eventJob() || !!trial; }
-function extraJobInfo(){ return afterHoursJobInfo() ?? eventJobInfo() ?? currentTrialInfo(); }
-function cancelExtraJob(){ if(!cancelEventJob()) trial=null; }
-function mapExtraPlaces(mark){ if(streetEvent) mark(streetEvent.event,'Incident','#ffc770'); for(const venue of VENUES) if(venue.house) mark(venueDoor(venue),venue.name,'#ddc69b'); }
+function handleExtraJob(){ return handleAfterHours() || handleCrewJob() || finishEventJob() || handleTrial(); }
+function extraJobActive(){ return afterHoursBetweenJobs() || crewContractActive() || !!eventJob() || !!trial; }
+function extraJobInfo(){ return afterHoursJobInfo() ?? crewJobInfo() ?? eventJobInfo() ?? currentTrialInfo(); }
+function cancelExtraJob(){ if(!cancelCrewContract() && !cancelEventJob()) trial=null; }
+function mapExtraPlaces(mark){ if(streetEvent) mark(streetEvent.event,'Incident','#ffc770'); for(const venue of VENUES) if(venue.house) mark(venueDoor(venue),venue.name,'#ddc69b'); addCrewMapPins(mark); }
