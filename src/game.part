@@ -10,6 +10,8 @@ __TOWN__
 
 const GLB_B64 = "__GLB__";
 const FLEET = __FLEET__;
+const MISSION_CONTENT = __MISSION_DATA__;
+__MISSION_CATALOG__
 __CAREER_CATALOG__
 
 // ---------- renderer & pixel scaling ----------
@@ -1469,7 +1471,7 @@ __RECOVERY__
 __CAREER__
 __CITY_RESPONSE__
 __DISTRICT__
-__AFTER_HOURS__
+__MISSIONS__
 __CREWS__
 
 // ---------- load the Blender fleet, then start ----------

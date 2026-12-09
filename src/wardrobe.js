@@ -25,7 +25,7 @@ function loadWardrobe(){
   try {
     const saved = JSON.parse(localStorage.getItem(WARDROBE_KEY));
     recovery = restoreRecovery(saved?.recovery);
-    career = loadCareer(saved?.career);
+    career = loadCareer(saved?.career,recovery);
     if (Number.isFinite(saved?.credits)) credits = Math.max(0, Math.floor(saved.credits));
     if (Array.isArray(saved?.owned)){
       for (const id of saved.owned) if (clothingById.has(id)) owned.add(id);

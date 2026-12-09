@@ -1,0 +1,60 @@
+{
+  "id": "after-hours",
+  "title": "After Hours",
+  "offer": {
+    "at": "cafe",
+    "after": "chapter",
+    "text": "Nina’s hatchback has packed in on Castle Hill. She’s due onstage at the pub. There’s a cab outside if you can give her a lift.",
+    "hint": "Jo has an evening favour. Find her at Canal Cup.",
+    "button": "Give Nina a lift"
+  },
+  "time": "evening",
+  "start": "ride",
+  "locations": {
+    "breakdown": [54.7, -56],
+    "gig": [-5, 19.3],
+    "late-pickup": [1, 19.3],
+    "late-drop": [85.3, -54]
+  },
+  "steps": {
+    "ride": {
+      "type": "ride", "route": "after-hours-lift", "title": "After Hours · Nina’s lift",
+      "pickup": "breakdown", "drop": "gig", "spawn": "offer",
+      "passenger": {"top": "top-olive", "shoes": "shoe-red", "prop": "guitar", "vehicle": "hatch", "variant": 2},
+      "pickupButton": "Pick up Nina", "dropButton": "Drop off at the gig",
+      "onPickup": "NINA ON BOARD · HEAD TO THE PUB", "onComplete": "NINA MADE THE GIG",
+      "pay": 45, "next": "choice"
+    },
+    "choice": {
+      "type": "choice", "title": "After Hours · Your call",
+      "text": "Mags needs a recovery. Jo has a better-paying fare.",
+      "button": "Choose the next job",
+      "options": [
+        {"id": "recovery", "title": "Mags · £95", "text": "Nina’s hatchback is still at Castle Hill. Bring it back on the flatbed.", "button": "Take the recovery", "next": "recovery"},
+        {"id": "fare", "title": "Jo · £140", "text": "A passenger outside the gig needs a lift across town. Mags will send another driver for Nina’s car.", "button": "Take the fare", "next": "fare"}
+      ]
+    },
+    "recovery": {
+      "type": "recover", "call": "after-hours", "at": "breakdown",
+      "car": "hatch", "variant": 2, "heading": 0, "pay": 95,
+      "next": "debrief", "cancel": "choice"
+    },
+    "fare": {
+      "type": "ride", "route": "after-hours-fare", "title": "After Hours · Late fare",
+      "pickup": "late-pickup", "drop": "late-drop", "spawn": "pickup",
+      "pay": 140, "next": "debrief", "cancel": "choice"
+    },
+    "debrief": {
+      "type": "talk", "at": "cafe", "title": "After Hours · Back to Jo",
+      "text": "Park outside Canal Cup and speak to Jo at the counter.",
+      "speaker": "Jo · Last orders", "button": "Finish After Hours",
+      "dialogue": {
+        "choice": "choice",
+        "lines": {
+          "recovery": "Nina made her set and wants to thank you for getting her car back. I sent Daz for the fare. He said they tipped him in chips.",
+          "fare": "Nina made her set. Mags sent Daz with the flatbed while you were on the fare. Her car’s back at the depot, and she’s coming in for coffee tomorrow."
+        }
+      }
+    }
+  }
+}

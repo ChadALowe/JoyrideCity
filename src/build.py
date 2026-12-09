@@ -3,6 +3,8 @@ import json
 import re
 from pathlib import Path
 
+from mission_content import load_missions
+
 src = Path(__file__).resolve().parent
 root = src.parent
 fleet_dir = root / 'fleet'
@@ -19,11 +21,20 @@ def rnd(value):
 
 
 game = (src / 'game.part').read_text(encoding='utf-8')
-for token, filename in [('__PHYSICS__', 'physics.js'), ('__TOWN__', 'town.js'), ('__WARDROBE__', 'wardrobe.js'), ('__RECOVERY__', 'recovery.js'), ('__CAREER__', 'career.js'), ('__CAREER_CATALOG__', 'career_catalog.js'), ('__CITY_RESPONSE__', 'city_response.js'), ('__DISTRICT__', 'district.js'), ('__AFTER_HOURS__', 'after_hours.js'), ('__CREWS__', 'crews.js')]:
+for token, filename in [('__PHYSICS__', 'physics.js'), ('__TOWN__', 'town.js'), ('__WARDROBE__', 'wardrobe.js'), ('__RECOVERY__', 'recovery.js'), ('__CAREER__', 'career.js'), ('__CAREER_CATALOG__', 'career_catalog.js'), ('__CITY_RESPONSE__', 'city_response.js'), ('__DISTRICT__', 'district.js'), ('__MISSIONS__', 'missions.js'), ('__MISSION_CATALOG__', 'mission_catalog.js'), ('__CREWS__', 'crews.js')]:
     module = (src / filename).read_text(encoding='utf-8')
     game = game.replace(token, re.sub(r'^export ', '', module, flags=re.M))
 
 fleet = json.loads((fleet_dir / 'fleet.json').read_text(encoding='utf-8'))
+try:
+    missions = load_missions(
+        root / 'missions', {item['id'] for item in fleet},
+        (src / 'career_catalog.js').read_text(encoding='utf-8'),
+        (src / 'wardrobe.js').read_text(encoding='utf-8'),
+    )
+except ValueError as exc:
+    raise SystemExit(f'Mission definition error: {exc}') from exc
+game = game.replace('__MISSION_DATA__', json.dumps(missions, separators=(',', ':')).replace('<', '\\u003c'))
 game = game.replace('__FLEET__', json.dumps(rnd(fleet), separators=(',', ':')))
 game = game.replace('__GLB__', base64.b64encode((fleet_dir / 'fleet.glb').read_bytes()).decode('ascii'))
 head = (src / 'head.part').read_text(encoding='utf-8')

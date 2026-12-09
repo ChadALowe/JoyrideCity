@@ -48,3 +48,12 @@ After completing the opening career chapter, visit Jo at Canal Cup and choose **
 Find the **Canal Rooks** or **Foundry Rats** on the **B** map. Approach the marker on foot and use **F** or **Talk** to join a crew. Win its turf challenge, then return to your contact for cash and reputation. Joining unlocks the sidearm, and the scattergun is available at 1 rep.
 
 On foot, use **C** or tap the weapon button to cycle equipment. Hold **Z** or the **Punch / Fire** button to attack with aim assist against nearby rivals. Empty magazines reload automatically. Witnesses can report weapon use to police.
+
+### Writing missions
+
+Add one JSON file under `missions/`, then run `python3 src/build.py`. Use `market-fare.json` for a repeatable job and `after-hours.json` for a story with choices and different dialogue at the end. The game embeds the files in `index.html`.
+
+- Define an `offer` at `dispatch`, `cafe` or `workshop`. Use `after: "chapter"` to unlock it after the intro, or omit `after` for immediate availability. Set `repeatable: true` for jobs that come back after completion.
+- Use named `locations` for town coordinates `[x, z]`. A step can be a `ride` with a pickup and drop-off, a `recover` with a vehicle and location, a `drive` to a stop, a `talk` at a venue, or a `choice` with buttons that point to different next steps.
+- Set `next` to advance after a step. Omit it to finish. A cancelled ride, recovery or drive step can use `cancel` to return to a named step. Add `pay` to the step that earns the reward, once.
+- Keep published mission, step, route, call and choice IDs stable. Those IDs connect existing saves to your content. The build checks for duplicates, missing locations, invalid branches, repeat loops and unreachable steps before writing the game.

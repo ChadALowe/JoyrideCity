@@ -64,7 +64,7 @@ function nearbyCrew(){
 }
 function crewContractActive(){ return !!crewLocker(); }
 function crewBusy(){
-  return !!wardrobe.recovery.phase || !!wardrobe.career.job || afterHoursBetweenJobs() || !!eventJob() || !!trial;
+  return !!wardrobe.recovery.phase || !!wardrobe.career.job || missionBetweenJobs() || !!eventJob() || !!trial;
 }
 function getGear(){ return GEAR.find(g=>g.id===crewKey().equipped) ?? GEAR[0]; }
 function canFight(){

@@ -1,0 +1,14 @@
+{
+  "id": "market-fare",
+  "title": "A lift to the market",
+  "repeatable": true,
+  "offer": {"at": "dispatch", "after": "taxi", "button": "Accept job"},
+  "start": "ride",
+  "locations": {"pickup": [28, -25], "market": [72, 73]},
+  "steps": {
+    "ride": {
+      "type": "ride", "route": "fare-market", "title": "A lift to the market",
+      "spawn": "depot", "pickup": "pickup", "drop": "market", "pay": 65
+    }
+  }
+}

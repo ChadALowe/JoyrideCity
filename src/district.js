@@ -113,11 +113,11 @@ function venueInteract(){
   if(!careerModal(v.name,'venue')) return;
   careerRow(v.contact,v.id==='cafe' ? 'Morning. Fancy a run for the café?' : 'Welcome to Hurst Works. Need a motor or fancy a parts run?');
   if(v.id==='workshop') careerButton(careerContent,'Vehicle showroom',()=>showMyGarage(true));
+  addMissionsAtVenue(v);
   if(chapterStep()!=='complete'){
     careerRow('Finish your first shifts','Mags at Fleet Depot will get you started.');
     return;
   }
-  if(v.id==='cafe') addAfterHoursToCafe();
   for(const id of LOCAL_JOBS[v.id]){
     const route=CAREER_ROUTES.find(r=>r.id===id);
     const unlocked=id===LOCAL_JOBS[v.id][0] || wardrobe.career.locals.includes(LOCAL_JOBS[v.id][0]);
@@ -155,7 +155,7 @@ function trialUpdate(focus,dt){
 function updateDistrictTime(dt){
   const timeHud=document.getElementById('timeHud');
   if (!inShop){
-    if (afterHoursRunning()) dayClock=Math.min(.995,Math.max(dayClock,20.4/24)+dt/5200);
+    if (missionKeepsEvening()) dayClock=Math.min(.995,Math.max(dayClock,20.4/24)+dt/5200);
     else dayClock=(dayClock+dt/300)%1;
   }
   const hours=dayClock*24;
