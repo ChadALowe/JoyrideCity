@@ -38,3 +38,7 @@ A witnessed theft or serious collision can draw police attention. If the police 
 ### Around town
 
 Visit Ravi at **Hurst Works** for a showroom and workshop runs, or Jo at **Canal Cup** for café work. Both are shown on the town map. Finish the opening chapter to unlock their jobs and the two timed checkpoint courses at Fleet Depot. Best times save in the browser. Street lamps come on in the evening and traffic thins out overnight.
+
+### After Hours
+
+After completing the opening career chapter, visit Jo at Canal Cup and choose **Give Nina a lift**. Meet Nina at Castle Hill and take her to the Lock & Key. Choose between recovering her car for Mags or taking a late fare, then return to Jo to hear what happened to the call you passed up. The rides, recovery and choice use the normal saved job checkpoints.

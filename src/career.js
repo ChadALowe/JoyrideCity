@@ -15,6 +15,7 @@ function loadCareer(saved){
     job:validJob ? {id:job.id,stage:job.stage,checkpoint} : null,
     event:['breakdown','blocked','spill'].includes(saved?.event) && !validJob ? saved.event : null,
     locals:Array.isArray(saved?.locals) ? [...new Set(saved.locals.filter(id=>CAREER_ROUTES.some(r=>r.contact && r.id===id)))] : [],
+    afterHours:loadAfterHours(saved?.afterHours),
     best: saved?.best && typeof saved.best==='object' ? saved.best : {} };
 }
 function fleetIndex(id,variant=0){ return FLEET.findIndex(spec=>spec.id===id)*4+variant; }
@@ -71,11 +72,12 @@ function showCareerDispatch(){
     });
   }
   for (const route of CAREER_ROUTES){
-    if (route.contact) continue;
+    if (route.contact || route.story) continue;
     if (step!==route.kind && step!=='complete') continue;
-    if (step!=='complete' && CAREER_ROUTES.find(r=>r.kind===step)!==route) continue;
+    if (step!=='complete' && CAREER_ROUTES.find(r=>r.kind===step && !r.story && !r.contact)!==route) continue;
     careerButton(careerRow(route.name,`${streetAt(...route.drop)} · £${route.pay}`),'Accept job',()=>acceptCareerJob(route));
   }
+  addAfterHoursToDispatch();
   appendExtraDispatch();
 }
 function handleJobs(){
@@ -113,9 +115,12 @@ function updateCareerCargo(route,job){
   if (route.kind==='taxi' && job.stage==='pickup'){
     if (careerCargo) return;
     const point=stopAt(route.pickup), rig=makeOutfitRig();
-    fitOutfit(rig,{jeans:'starter-jeans',tops:'top-cream',shoes:'starter-shoes'});
+    fitOutfit(rig,{jeans:'starter-jeans',tops:route.story==='ride'?'top-olive':'top-cream',shoes:route.story==='ride'?'shoe-red':'starter-shoes'});
     rig.g.position.set(point.x,hgt(point.x,point.z),point.z);
-    careerCargo=rig.g; scene.add(careerCargo);
+    careerCargo=new THREE.Group();
+    careerCargo.add(rig.g);
+    if (route.story==='ride') decorateAfterHoursPickup(careerCargo,rig.g);
+    scene.add(careerCargo);
   } else if (careerCargo) clearCareerCargo();
 }
 function restoreCareerJob(){
@@ -138,16 +143,19 @@ function careerJobAction(){
     const {x,z}=player.chassis.position;
     job.checkpoint={x,z,hd:vehYaw(active)};
     job.stage='drop'; saveWardrobe(); updateCareerCargo(route,job);
-    toast(route.kind==='taxi' ? 'PASSENGER ON BOARD' : 'PARTS LOADED');
+    toast(route.story==='ride' ? 'NINA ON BOARD · HEAD TO THE PUB' : route.kind==='taxi' ? 'PASSENGER ON BOARD' : 'PARTS LOADED');
   } else {
     wardrobe.credits += route.pay;
     wardrobe.career[route.kind==='taxi' ? 'fares' : 'deliveries']++;
     if (route.contact && !wardrobe.career.locals.includes(route.id)) wardrobe.career.locals.push(route.id);
+    afterHoursJobComplete(route);
     wardrobe.career.job=null; clearCareerCargo(); saveWardrobe();
-    toast(`JOB COMPLETE · +£${route.pay}`);
+    toast(route.story==='ride'?`NINA MADE THE GIG · +£${route.pay}`:`JOB COMPLETE · +£${route.pay}`);
+    if (route.story==='ride') handleAfterHours();
   }
 }
 function cancelCareerJob(){
+  afterHoursJobCancelled(currentCareerRoute());
   wardrobe.career.job=null; clearCareerCargo(); saveWardrobe(); toast('JOB CANCELLED');
 }
 function careerJobInfo(focus){
@@ -159,7 +167,7 @@ function careerJobInfo(focus){
   if (active!==careerLoaner) return {target:vehPos(careerLoaner),title:'Return to your job vehicle',detail:route.name};
   const target=stopAt(route[job.stage]), pickup=job.stage==='pickup', taxi=route.kind==='taxi';
   return {target,title:route.name,detail:`${streetAt(target.x,target.z)} · ${pickup ? 'Collect' : 'Drop off'} ${taxi?'passenger':'parts'}`,
-    action:pickup ? (taxi?'Pick up passenger':'Load parts') : (taxi?'Drop off passenger':'Deliver parts'),
+    action:pickup ? (route.story==='ride'?'Pick up Nina':taxi?'Pick up passenger':'Load parts') : (route.story==='ride'?'Drop off at the gig':taxi?'Drop off passenger':'Deliver parts'),
     enabled:stationaryAt(target,4.5)};
 }
 
@@ -203,7 +211,7 @@ function repaintPersonalVehicle(entity,variant){
   labelCar(); markSel();
 }
 function jobBlocksSwap(show=true){
-  const blocked=!!(winch || (wardrobe.recovery.phase && active===recoveryTruck && active) || wardrobe.career.job || extraJobActive());
+  const blocked=!!(winch || (wardrobe.recovery.phase && active===recoveryTruck && active) || wardrobe.career.job || eventJob() || trial);
   if (blocked && show) toast('FINISH OR CANCEL THE JOB FIRST');
   return blocked;
 }
@@ -258,9 +266,11 @@ function roadRoute(point,target){
 function turnStep(point,target){
   return roadRoute(point,target).find(p=>distanceTo(point,p)>6) ?? target;
 }
-function toggleCareerMap(){
+let careerMapPin=null;
+function toggleCareerMap(pin){
   if (careerView==='map'){ closeCareerPanel(); return; }
   if (inShop || !careerModal('Tipton Map','map')) return;
+  careerMapPin=Number.isFinite(pin?.z) ? pin : null;
   careerContent.append(mapCanvas);
   mapCanvas.hidden=false;
   drawCareerMap();
@@ -268,7 +278,7 @@ function toggleCareerMap(){
 function drawCareerMap(){
   const ctx=mapCanvas.getContext('2d'), w=mapCanvas.width,h=mapCanvas.height;
   const X=x=>(x+HALF)/SIZE*w, Z=z=>(z+HALF)/SIZE*h;
-  const p=careerFocus(), target=careerWaypoint;
+  const p=careerFocus(), target=careerMapPin ?? careerWaypoint;
   ctx.fillStyle='#253e3b'; ctx.fillRect(0,0,w,h);
   ctx.fillStyle='#376481'; ctx.fillRect(X(-30),Z(CANAL.z0),X(50)-X(-30),Z(CANAL.z1)-Z(CANAL.z0));
   ctx.fillStyle='#6f7778';
@@ -295,8 +305,8 @@ let careerWaypoint=null;
 
 // Extension hooks for district activities.
 function appendExtraDispatch(){ appendStreetDispatch(); addTrialsToDispatch(); }
-function handleExtraJob(){ return finishEventJob() || handleTrial(); }
-function extraJobActive(){ return !!eventJob() || !!trial; }
-function extraJobInfo(){ return eventJobInfo() ?? currentTrialInfo(); }
+function handleExtraJob(){ return handleAfterHours() || finishEventJob() || handleTrial(); }
+function extraJobActive(){ return afterHoursBetweenJobs() || !!eventJob() || !!trial; }
+function extraJobInfo(){ return afterHoursJobInfo() ?? eventJobInfo() ?? currentTrialInfo(); }
 function cancelExtraJob(){ if(!cancelEventJob()) trial=null; }
 function mapExtraPlaces(mark){ if(streetEvent) mark(streetEvent.event,'Incident','#ffc770'); for(const venue of VENUES) if(venue.house) mark(venueDoor(venue),venue.name,'#ddc69b'); }

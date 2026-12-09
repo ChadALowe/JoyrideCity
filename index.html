@@ -759,6 +759,8 @@ const CAREER_VEHICLES = [
   {id:'hatch', jobs:3, price:180}, {id:'auditt', jobs:5, price:360},
 ];
 const CAREER_ROUTES = [
+  {id:'after-hours-lift',story:'ride',kind:'taxi',name:'After Hours · Nina’s lift',truck:'taxi',pickup:[54.7,-56],drop:[-5,19.3],pay:45},
+  {id:'after-hours-fare',story:'fare',kind:'taxi',name:'After Hours · Late fare',truck:'taxi',pickup:[1,19.3],drop:[85.3,-54],pay:140},
   {id:'parts-depot', kind:'delivery', name:'Workshop parts', truck:'transit', pickup:[-57,-14], drop:[29,-68], pay:75},
   {id:'parts-shops', kind:'delivery', name:'Shop supplies', truck:'transit', pickup:[-57,-14], drop:[-12,-25], pay:82},
   {id:'parts-market', kind:'delivery', name:'Market stock', truck:'transit', pickup:[-57,-14], drop:[73,73], pay:105},
@@ -1167,7 +1169,8 @@ const ryOf = f => Math.atan2([1,0,-1,0][f], [0,1,0,-1][f]);
     } else if (h.kind === 'pub'){
       gb.box(h.x, 0, h.z, W, H - 1, Dp, h.brick, ry); gb.prism(h.x, H - 1, h.z, W + 0.5, 3.4, Dp + 0.8, h.roof, ry);
       for (const sx of [-1,0,1]) { front(sx*W*0.3, 0.8, 2.2, 1.6, WHITE, 0.08); front(sx*W*0.3, 0.95, 1.9, 1.4, 0xd9a43a, 0.12); front(sx*W*0.3, 4.2, 1.4, 1.5, WHITE, 0.08); front(sx*W*0.3, 4.3, 1.1, 1.3, GLASS, 0.12); }
-      part(0, 3.0, Dp/2 + 0.2, W, 0.8, 0.4, 0x3b2a22); part(W/2 + 0.3, 2.2, Dp/2 + 1.0, 0.15, 3.4, 0.15, 0x2a2a2a); part(W/2 + 0.3, 3.4, Dp/2 + 1.7, 0.15, 1.5, 1.4, 0xd9a43a);
+      part(0, 3.0, Dp/2 + 0.2, W, 0.8, 0.4, 0x3b2a22);
+      shopfrontSign('THE LOCK & KEY',W*.60,at(0,3.4,Dp/2+.416),ry); part(W/2 + 0.3, 2.2, Dp/2 + 1.0, 0.15, 3.4, 0.15, 0x2a2a2a); part(W/2 + 0.3, 3.4, Dp/2 + 1.7, 0.15, 1.5, 1.4, 0xd9a43a);
     } else if (h.kind === 'shed'){
       gb.box(h.x, 0, h.z, W, H, Dp, h.brick, ry); gb.prism(h.x, H, h.z, W + 0.2, 1.8, Dp + 0.6, h.roof, ry);
       front(-W*0.2, 0, 4, 3.6, 0x56626a, 0.1); front(W*0.28, 0, 2, 2.6, 0x3a4a54, 0.1); front(0, 5.2, W - 3, 0.9, GLASS, 0.06);
@@ -2406,10 +2409,11 @@ function restoreRecovery(saved){
   const stop = saved?.checkpoint;
   const checkpoint = phase==='loaded' && stop && [stop.x,stop.z,stop.hd].every(Number.isFinite) &&
     Math.abs(stop.x)<HALF-1 && Math.abs(stop.z)<HALF-1 ? {x:stop.x,z:stop.z,hd:stop.hd} : null;
-  return {completed, phase, checkpoint, event:phase && saved?.event==='breakdown' ? saved.event : null};
+  return {completed, phase, checkpoint, event:phase && ['breakdown','after-hours'].includes(saved?.event) ? saved.event : null};
 }
 
 function recoveryCall(){
+  if (wardrobe.recovery.event==='after-hours') return afterHoursCall;
   return wardrobe.recovery.event ? streetRecoveryCall() : RECOVERY_CALLS[wardrobe.recovery.completed % RECOVERY_CALLS.length];
 }
 function recoveryVehicleIndex(call){
@@ -2576,6 +2580,7 @@ function recoveryAction(){
   } else if (phase==='loaded' && active===recoveryTruck && stationaryAt(RECOVERY_BAY,6.5)){
     clearRecoveryLoad();
     wardrobe.credits += call.pay;
+    if (wardrobe.recovery.event==='after-hours') afterHoursRecoveryComplete();
     wardrobe.recovery = {completed:wardrobe.recovery.completed+1,phase:null};
     saveWardrobe();
     dispatchOpen = false;
@@ -2630,6 +2635,7 @@ function cancelRecovery(){
   if (!wardrobe.recovery.phase || winch) return;
   clearRecoveryTarget();
   clearRecoveryLoad();
+  if (wardrobe.recovery.event==='after-hours') afterHoursRecoveryCancelled();
   setRecoveryPhase(null);
   dispatchOpen = false;
   toast('RECOVERY CALL CANCELLED');
@@ -2667,7 +2673,7 @@ function updateRecoveryHud(focus){
   if (jobCard.hidden && !jobDetailsPanel.hidden) setJobDetails(false);
   dispatchBtn.hidden = !!phase || !!info;
   dispatchBtn.setAttribute('aria-expanded',String(!jobCard.hidden));
-  cancelJob.hidden = (!phase && !info) || !!winch;
+  cancelJob.hidden = (!phase && (!info || afterHoursBetweenJobs())) || !!winch;
   hudText(recoveryCash,`£${wardrobe.credits}`);
   repairBtn.hidden = !repairAvailable;
   repairBtn.disabled = wardrobe.credits<REPAIR_PRICE;
@@ -2739,6 +2745,7 @@ function loadCareer(saved){
     job:validJob ? {id:job.id,stage:job.stage,checkpoint} : null,
     event:['breakdown','blocked','spill'].includes(saved?.event) && !validJob ? saved.event : null,
     locals:Array.isArray(saved?.locals) ? [...new Set(saved.locals.filter(id=>CAREER_ROUTES.some(r=>r.contact && r.id===id)))] : [],
+    afterHours:loadAfterHours(saved?.afterHours),
     best: saved?.best && typeof saved.best==='object' ? saved.best : {} };
 }
 function fleetIndex(id,variant=0){ return FLEET.findIndex(spec=>spec.id===id)*4+variant; }
@@ -2795,11 +2802,12 @@ function showCareerDispatch(){
     });
   }
   for (const route of CAREER_ROUTES){
-    if (route.contact) continue;
+    if (route.contact || route.story) continue;
     if (step!==route.kind && step!=='complete') continue;
-    if (step!=='complete' && CAREER_ROUTES.find(r=>r.kind===step)!==route) continue;
+    if (step!=='complete' && CAREER_ROUTES.find(r=>r.kind===step && !r.story && !r.contact)!==route) continue;
     careerButton(careerRow(route.name,`${streetAt(...route.drop)} · £${route.pay}`),'Accept job',()=>acceptCareerJob(route));
   }
+  addAfterHoursToDispatch();
   appendExtraDispatch();
 }
 function handleJobs(){
@@ -2837,9 +2845,12 @@ function updateCareerCargo(route,job){
   if (route.kind==='taxi' && job.stage==='pickup'){
     if (careerCargo) return;
     const point=stopAt(route.pickup), rig=makeOutfitRig();
-    fitOutfit(rig,{jeans:'starter-jeans',tops:'top-cream',shoes:'starter-shoes'});
+    fitOutfit(rig,{jeans:'starter-jeans',tops:route.story==='ride'?'top-olive':'top-cream',shoes:route.story==='ride'?'shoe-red':'starter-shoes'});
     rig.g.position.set(point.x,hgt(point.x,point.z),point.z);
-    careerCargo=rig.g; scene.add(careerCargo);
+    careerCargo=new THREE.Group();
+    careerCargo.add(rig.g);
+    if (route.story==='ride') decorateAfterHoursPickup(careerCargo,rig.g);
+    scene.add(careerCargo);
   } else if (careerCargo) clearCareerCargo();
 }
 function restoreCareerJob(){
@@ -2862,16 +2873,19 @@ function careerJobAction(){
     const {x,z}=player.chassis.position;
     job.checkpoint={x,z,hd:vehYaw(active)};
     job.stage='drop'; saveWardrobe(); updateCareerCargo(route,job);
-    toast(route.kind==='taxi' ? 'PASSENGER ON BOARD' : 'PARTS LOADED');
+    toast(route.story==='ride' ? 'NINA ON BOARD · HEAD TO THE PUB' : route.kind==='taxi' ? 'PASSENGER ON BOARD' : 'PARTS LOADED');
   } else {
     wardrobe.credits += route.pay;
     wardrobe.career[route.kind==='taxi' ? 'fares' : 'deliveries']++;
     if (route.contact && !wardrobe.career.locals.includes(route.id)) wardrobe.career.locals.push(route.id);
+    afterHoursJobComplete(route);
     wardrobe.career.job=null; clearCareerCargo(); saveWardrobe();
-    toast(`JOB COMPLETE · +£${route.pay}`);
+    toast(route.story==='ride'?`NINA MADE THE GIG · +£${route.pay}`:`JOB COMPLETE · +£${route.pay}`);
+    if (route.story==='ride') handleAfterHours();
   }
 }
 function cancelCareerJob(){
+  afterHoursJobCancelled(currentCareerRoute());
   wardrobe.career.job=null; clearCareerCargo(); saveWardrobe(); toast('JOB CANCELLED');
 }
 function careerJobInfo(focus){
@@ -2883,7 +2897,7 @@ function careerJobInfo(focus){
   if (active!==careerLoaner) return {target:vehPos(careerLoaner),title:'Return to your job vehicle',detail:route.name};
   const target=stopAt(route[job.stage]), pickup=job.stage==='pickup', taxi=route.kind==='taxi';
   return {target,title:route.name,detail:`${streetAt(target.x,target.z)} · ${pickup ? 'Collect' : 'Drop off'} ${taxi?'passenger':'parts'}`,
-    action:pickup ? (taxi?'Pick up passenger':'Load parts') : (taxi?'Drop off passenger':'Deliver parts'),
+    action:pickup ? (route.story==='ride'?'Pick up Nina':taxi?'Pick up passenger':'Load parts') : (route.story==='ride'?'Drop off at the gig':taxi?'Drop off passenger':'Deliver parts'),
     enabled:stationaryAt(target,4.5)};
 }
 
@@ -2927,7 +2941,7 @@ function repaintPersonalVehicle(entity,variant){
   labelCar(); markSel();
 }
 function jobBlocksSwap(show=true){
-  const blocked=!!(winch || (wardrobe.recovery.phase && active===recoveryTruck && active) || wardrobe.career.job || extraJobActive());
+  const blocked=!!(winch || (wardrobe.recovery.phase && active===recoveryTruck && active) || wardrobe.career.job || eventJob() || trial);
   if (blocked && show) toast('FINISH OR CANCEL THE JOB FIRST');
   return blocked;
 }
@@ -2982,9 +2996,11 @@ function roadRoute(point,target){
 function turnStep(point,target){
   return roadRoute(point,target).find(p=>distanceTo(point,p)>6) ?? target;
 }
-function toggleCareerMap(){
+let careerMapPin=null;
+function toggleCareerMap(pin){
   if (careerView==='map'){ closeCareerPanel(); return; }
   if (inShop || !careerModal('Tipton Map','map')) return;
+  careerMapPin=Number.isFinite(pin?.z) ? pin : null;
   careerContent.append(mapCanvas);
   mapCanvas.hidden=false;
   drawCareerMap();
@@ -2992,7 +3008,7 @@ function toggleCareerMap(){
 function drawCareerMap(){
   const ctx=mapCanvas.getContext('2d'), w=mapCanvas.width,h=mapCanvas.height;
   const X=x=>(x+HALF)/SIZE*w, Z=z=>(z+HALF)/SIZE*h;
-  const p=careerFocus(), target=careerWaypoint;
+  const p=careerFocus(), target=careerMapPin ?? careerWaypoint;
   ctx.fillStyle='#253e3b'; ctx.fillRect(0,0,w,h);
   ctx.fillStyle='#376481'; ctx.fillRect(X(-30),Z(CANAL.z0),X(50)-X(-30),Z(CANAL.z1)-Z(CANAL.z0));
   ctx.fillStyle='#6f7778';
@@ -3019,9 +3035,9 @@ let careerWaypoint=null;
 
 // Extension hooks for district activities.
 function appendExtraDispatch(){ appendStreetDispatch(); addTrialsToDispatch(); }
-function handleExtraJob(){ return finishEventJob() || handleTrial(); }
-function extraJobActive(){ return !!eventJob() || !!trial; }
-function extraJobInfo(){ return eventJobInfo() ?? currentTrialInfo(); }
+function handleExtraJob(){ return handleAfterHours() || finishEventJob() || handleTrial(); }
+function extraJobActive(){ return afterHoursBetweenJobs() || !!eventJob() || !!trial; }
+function extraJobInfo(){ return afterHoursJobInfo() ?? eventJobInfo() ?? currentTrialInfo(); }
 function cancelExtraJob(){ if(!cancelEventJob()) trial=null; }
 function mapExtraPlaces(mark){ if(streetEvent) mark(streetEvent.event,'Incident','#ffc770'); for(const venue of VENUES) if(venue.house) mark(venueDoor(venue),venue.name,'#ddc69b'); }
 
@@ -3321,6 +3337,7 @@ function venueInteract(){
     careerRow('Finish your first shifts','Mags at Fleet Depot will get you started.');
     return;
   }
+  if(v.id==='cafe') addAfterHoursToCafe();
   for(const id of LOCAL_JOBS[v.id]){
     const route=CAREER_ROUTES.find(r=>r.id===id);
     const unlocked=id===LOCAL_JOBS[v.id][0] || wardrobe.career.locals.includes(LOCAL_JOBS[v.id][0]);
@@ -3357,7 +3374,10 @@ function trialUpdate(focus,dt){
 
 function updateDistrictTime(dt){
   const timeHud=document.getElementById('timeHud');
-  if (!inShop) dayClock=(dayClock+dt/300)%1;
+  if (!inShop){
+    if (afterHoursRunning()) dayClock=Math.min(.995,Math.max(dayClock,20.4/24)+dt/5200);
+    else dayClock=(dayClock+dt/300)%1;
+  }
   const hours=dayClock*24;
   const daylight=THREE.MathUtils.smoothstep(hours,5.6,8.1)*(1-THREE.MathUtils.smoothstep(hours,18.1,20.55));
   const darkness=1-daylight;
@@ -3418,6 +3438,119 @@ function handleTrial(){
   if (!trial) return false;
   if(!trial.started && stationaryAt(RECOVERY_BAY,8)) trial.started=true;
   return true;
+}
+
+function loadAfterHours(saved){
+  const stages=['ready','ride','choice','recovery','fare','debrief','done'];
+  const stage=stages.includes(saved?.stage) ? saved.stage : 'ready';
+  const choice=['recovery','fare'].includes(saved?.choice) ? saved.choice : null;
+  if (['debrief','done'].includes(stage) && !choice) return {stage:'ready',choice:null};
+  return {stage,choice};
+}
+
+const afterHoursCall = {x:54.7,z:-56,heading:0,car:'hatch',variant:2,pay:95};
+function afterHoursRunning(){ return !['ready','done'].includes(wardrobe.career.afterHours.stage); }
+function afterHoursBetweenJobs(){ return ['choice','debrief'].includes(wardrobe.career.afterHours.stage); }
+function afterHoursRoute(kind){ return CAREER_ROUTES.find(route=>route.story===kind); }
+function afterHoursCafe(){ return VENUES.find(venue=>venue.id==='cafe'); }
+
+function addAfterHoursToDispatch(){
+  if(chapterStep()!=='complete' || wardrobe.career.afterHours.stage!=='ready') return;
+  const cafe=afterHoursCafe();
+  if(!cafe?.house) return;
+  careerButton(careerRow('After Hours','Jo has an evening favour. Find her at Canal Cup.'),'Show on map',()=>{
+    closeCareerPanel();
+    toggleCareerMap(venueDoor(cafe));
+  });
+}
+function decorateAfterHoursPickup(group,nina){
+  const {x,z}=nina.position;
+  nina.position.x+=1.25;
+  nina.rotation.y=-Math.PI/2;
+  const guitar=wardrobePart(nina,0x352e37,-.38,.47,.02,.23,.64,.105);
+  guitar.rotation.z=-.14;
+  const idx=recoveryVehicleIndex(afterHoursCall);
+  const hatch=staticVehicle(idx>>2,idx&3);
+  hatch.position.set(x,hgt(x,z),z);
+  hatch.rotation.y=afterHoursCall.heading;
+  group.add(hatch);
+}
+function startAfterHours(){
+  if (chapterStep()!=='complete' || afterHoursRunning() || wardrobe.career.job || wardrobe.recovery.phase || extraJobActive()) return;
+  const door=venueDoor(venueInside);
+  const z=ZS.at(-1)-3.7;
+  const pads=[0,5,-5,10,-10].map(dx=>({x:door.x+dx,z,hd:Math.PI/2}));
+  const park=pads.find(p=>vehicles.every(e=>distanceTo(vehPos(e),p)>4.5)) ?? pads[0];
+  closeCareerPanel();
+  leaveClothingShop();
+  dayClock=20.4/24;
+  startAfterHoursRide('ride',park);
+  toast('AFTER HOURS · FIND NINA');
+}
+function startAfterHoursRide(kind,point){
+  const route=afterHoursRoute(kind);
+  wardrobe.career.afterHours.stage=kind;
+  const checkpoint={x:point.x,z:point.z,hd:point.hd};
+  wardrobe.career.job={id:route.id,stage:'pickup',checkpoint};
+  careerSpawnLoaner(route,checkpoint);
+  updateCareerCargo(route,wardrobe.career.job);
+  saveWardrobe();
+}
+function afterHoursJobComplete(route){
+  if (route.story==='ride') wardrobe.career.afterHours.stage='choice';
+  else if (route.story==='fare') wardrobe.career.afterHours.stage='debrief';
+}
+function afterHoursJobCancelled(route){
+  if(route?.story==='ride') wardrobe.career.afterHours={stage:'ready',choice:null};
+  if(route?.story==='fare') wardrobe.career.afterHours={stage:'choice',choice:null};
+}
+function afterHoursRecoveryComplete(){
+  wardrobe.career.afterHours.stage='debrief';
+}
+function afterHoursRecoveryCancelled(){
+  wardrobe.career.afterHours={stage:'choice',choice:null};
+}
+function afterHoursJobInfo(){
+  const {stage}=wardrobe.career.afterHours;
+  if(stage==='choice') return {title:'After Hours · Your call',detail:'Mags needs a recovery. Jo has a better-paying fare.',action:'Choose the next job',enabled:true};
+  if(stage==='debrief') return {target:venueDoor(afterHoursCafe()),title:'After Hours · Back to Jo',detail:'Park outside Canal Cup and speak to Jo at the counter.'};
+  return null;
+}
+function handleAfterHours(){
+  if(wardrobe.career.afterHours.stage!=='choice') return afterHoursBetweenJobs();
+  if(!careerModal('After Hours · Your call','story')) return true;
+  careerButton(careerRow('Mags · £95','Nina’s hatchback is still at Castle Hill. Bring it back on the flatbed.'),'Take the recovery',()=>{
+    if(wardrobe.career.afterHours.stage!=='choice') return;
+    wardrobe.career.afterHours={stage:'recovery',choice:'recovery'};
+    wardrobe.recovery.event='after-hours';
+    closeCareerPanel();setRecoveryPhase('garage');
+  });
+  careerButton(careerRow('Jo · £140','A passenger outside the gig needs a lift across town. Mags will send another driver for Nina’s car.'),'Take the fare',()=>{
+    if(wardrobe.career.afterHours.stage!=='choice') return;
+    const pickup=stopAt(afterHoursRoute('fare').pickup);
+    const p=careerFocus();
+    const pads=[0,-5,5,-10,10].map(dx=>({x:pickup.x+dx,z:pickup.z,hd:Math.PI/2}));
+    const point=pads.find(pad=>distanceTo(p,pad)>4.5 && vehicles.every(e=>distanceTo(vehPos(e),pad)>4.5)) ??
+      {x:pickup.x,z:pickup.z-4.7,hd:Math.PI/2};
+    wardrobe.career.afterHours.choice='fare';
+    closeCareerPanel();startAfterHoursRide('fare',point);
+  });
+  return true;
+}
+function addAfterHoursToCafe(){
+  const {stage,choice}=wardrobe.career.afterHours;
+  if(stage==='ready'){
+    const row=careerRow('After Hours','Nina’s hatchback has packed in on Castle Hill. She’s due onstage at the pub. There’s a cab outside if you can give her a lift.');
+    careerButton(row,'Give Nina a lift',startAfterHours,!!wardrobe.career.job || !!wardrobe.recovery.phase || extraJobActive());
+  } else if(stage==='debrief' || stage==='done'){
+    const line=choice==='recovery' ?
+      'Nina made her set and wants to thank you for getting her car back. I sent Daz for the fare. He said they tipped him in chips.' :
+      'Nina made her set. Mags sent Daz with the flatbed while you were on the fare. Her car’s back at the depot, and she’s coming in for coffee tomorrow.';
+    const row=careerRow('Jo · Last orders',line);
+    if(stage==='debrief') careerButton(row,'Finish After Hours',()=>{
+      wardrobe.career.afterHours.stage='done'; saveWardrobe(); closeCareerPanel(); toast('AFTER HOURS COMPLETE');
+    });
+  }
 }
 
 

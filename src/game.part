@@ -395,7 +395,8 @@ const ryOf = f => Math.atan2([1,0,-1,0][f], [0,1,0,-1][f]);
     } else if (h.kind === 'pub'){
       gb.box(h.x, 0, h.z, W, H - 1, Dp, h.brick, ry); gb.prism(h.x, H - 1, h.z, W + 0.5, 3.4, Dp + 0.8, h.roof, ry);
       for (const sx of [-1,0,1]) { front(sx*W*0.3, 0.8, 2.2, 1.6, WHITE, 0.08); front(sx*W*0.3, 0.95, 1.9, 1.4, 0xd9a43a, 0.12); front(sx*W*0.3, 4.2, 1.4, 1.5, WHITE, 0.08); front(sx*W*0.3, 4.3, 1.1, 1.3, GLASS, 0.12); }
-      part(0, 3.0, Dp/2 + 0.2, W, 0.8, 0.4, 0x3b2a22); part(W/2 + 0.3, 2.2, Dp/2 + 1.0, 0.15, 3.4, 0.15, 0x2a2a2a); part(W/2 + 0.3, 3.4, Dp/2 + 1.7, 0.15, 1.5, 1.4, 0xd9a43a);
+      part(0, 3.0, Dp/2 + 0.2, W, 0.8, 0.4, 0x3b2a22);
+      shopfrontSign('THE LOCK & KEY',W*.60,at(0,3.4,Dp/2+.416),ry); part(W/2 + 0.3, 2.2, Dp/2 + 1.0, 0.15, 3.4, 0.15, 0x2a2a2a); part(W/2 + 0.3, 3.4, Dp/2 + 1.7, 0.15, 1.5, 1.4, 0xd9a43a);
     } else if (h.kind === 'shed'){
       gb.box(h.x, 0, h.z, W, H, Dp, h.brick, ry); gb.prism(h.x, H, h.z, W + 0.2, 1.8, Dp + 0.6, h.roof, ry);
       front(-W*0.2, 0, 4, 3.6, 0x56626a, 0.1); front(W*0.28, 0, 2, 2.6, 0x3a4a54, 0.1); front(0, 5.2, W - 3, 0.9, GLASS, 0.06);
@@ -1462,6 +1463,7 @@ __RECOVERY__
 __CAREER__
 __CITY_RESPONSE__
 __DISTRICT__
+__AFTER_HOURS__
 
 // ---------- load the Blender fleet, then start ----------
 const bytes = Uint8Array.from(atob(GLB_B64), c=>c.charCodeAt(0));

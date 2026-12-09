@@ -42,10 +42,11 @@ function restoreRecovery(saved){
   const stop = saved?.checkpoint;
   const checkpoint = phase==='loaded' && stop && [stop.x,stop.z,stop.hd].every(Number.isFinite) &&
     Math.abs(stop.x)<HALF-1 && Math.abs(stop.z)<HALF-1 ? {x:stop.x,z:stop.z,hd:stop.hd} : null;
-  return {completed, phase, checkpoint, event:phase && saved?.event==='breakdown' ? saved.event : null};
+  return {completed, phase, checkpoint, event:phase && ['breakdown','after-hours'].includes(saved?.event) ? saved.event : null};
 }
 
 function recoveryCall(){
+  if (wardrobe.recovery.event==='after-hours') return afterHoursCall;
   return wardrobe.recovery.event ? streetRecoveryCall() : RECOVERY_CALLS[wardrobe.recovery.completed % RECOVERY_CALLS.length];
 }
 function recoveryVehicleIndex(call){
@@ -212,6 +213,7 @@ function recoveryAction(){
   } else if (phase==='loaded' && active===recoveryTruck && stationaryAt(RECOVERY_BAY,6.5)){
     clearRecoveryLoad();
     wardrobe.credits += call.pay;
+    if (wardrobe.recovery.event==='after-hours') afterHoursRecoveryComplete();
     wardrobe.recovery = {completed:wardrobe.recovery.completed+1,phase:null};
     saveWardrobe();
     dispatchOpen = false;
@@ -266,6 +268,7 @@ function cancelRecovery(){
   if (!wardrobe.recovery.phase || winch) return;
   clearRecoveryTarget();
   clearRecoveryLoad();
+  if (wardrobe.recovery.event==='after-hours') afterHoursRecoveryCancelled();
   setRecoveryPhase(null);
   dispatchOpen = false;
   toast('RECOVERY CALL CANCELLED');
@@ -303,7 +306,7 @@ function updateRecoveryHud(focus){
   if (jobCard.hidden && !jobDetailsPanel.hidden) setJobDetails(false);
   dispatchBtn.hidden = !!phase || !!info;
   dispatchBtn.setAttribute('aria-expanded',String(!jobCard.hidden));
-  cancelJob.hidden = (!phase && !info) || !!winch;
+  cancelJob.hidden = (!phase && (!info || afterHoursBetweenJobs())) || !!winch;
   hudText(recoveryCash,`£${wardrobe.credits}`);
   repairBtn.hidden = !repairAvailable;
   repairBtn.disabled = wardrobe.credits<REPAIR_PRICE;

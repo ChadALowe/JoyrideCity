@@ -4,6 +4,8 @@ const CAREER_VEHICLES = [
   {id:'hatch', jobs:3, price:180}, {id:'auditt', jobs:5, price:360},
 ];
 const CAREER_ROUTES = [
+  {id:'after-hours-lift',story:'ride',kind:'taxi',name:'After Hours · Nina’s lift',truck:'taxi',pickup:[54.7,-56],drop:[-5,19.3],pay:45},
+  {id:'after-hours-fare',story:'fare',kind:'taxi',name:'After Hours · Late fare',truck:'taxi',pickup:[1,19.3],drop:[85.3,-54],pay:140},
   {id:'parts-depot', kind:'delivery', name:'Workshop parts', truck:'transit', pickup:[-57,-14], drop:[29,-68], pay:75},
   {id:'parts-shops', kind:'delivery', name:'Shop supplies', truck:'transit', pickup:[-57,-14], drop:[-12,-25], pay:82},
   {id:'parts-market', kind:'delivery', name:'Market stock', truck:'transit', pickup:[-57,-14], drop:[73,73], pay:105},
